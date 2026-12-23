@@ -129,7 +129,8 @@ drop policy if exists farms_delete on public.farms;
 create policy farms_delete on public.farms
   for delete to authenticated using (public.is_member(id, array['owner']));
 
--- ขั้น 1: เห็นเฉพาะแถวของตัวเอง (ขั้น 2 จะเพิ่มให้เจ้าของเห็นสมาชิกทั้งฟาร์ม)
+-- เห็นเฉพาะแถวของตัวเอง (ไว้ให้แอปรู้ว่าเป็นสมาชิกฟาร์มไหนและมีสิทธิ์อะไร)
+-- รายชื่อสมาชิกทั้งฟาร์มให้เจ้าของดูผ่านฟังก์ชัน farm_members_list ด้านล่างแทน
 drop policy if exists members_select on public.farm_members;
 create policy members_select on public.farm_members
   for select to authenticated using (user_id = auth.uid());
@@ -179,6 +180,107 @@ drop policy if exists photos_delete on storage.objects;
 create policy photos_delete on storage.objects
   for delete to authenticated
   using (bucket_id = 'photos' and public.is_member(((storage.foldername(name))[1])::uuid, array['owner', 'editor']));
+
+-- ---------- สมาชิกฟาร์ม (ขั้น 2: เจ้าของเพิ่ม เปลี่ยนสิทธิ์ ลบสมาชิก) ----------
+-- ทุกฟังก์ชันเช็กก่อนว่าผู้เรียกเป็นเจ้าของฟาร์มนั้น ถ้าไม่ใช่จะ raise 'forbidden'
+-- บัญชีของสมาชิกต้องสร้างไว้ก่อนใน Supabase (Authentication > Users) เจ้าของแค่ "เพิ่มอีเมลเข้าฟาร์ม"
+-- เจ้าของถูกเปลี่ยนสิทธิ์หรือลบผ่านฟังก์ชันเหล่านี้ไม่ได้
+-- สิทธิ์ editor/viewer บังคับที่นโยบาย records ด้านบนอยู่แล้ว: viewer อ่านได้อย่างเดียว
+
+create or replace function public.farm_members_list(fid uuid)
+returns table (user_id uuid, email text, role text, last_sign_in_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_member(fid, array['owner']) then
+    raise exception 'forbidden';
+  end if;
+  return query
+    select m.user_id, u.email::text, m.role, u.last_sign_in_at
+    from public.farm_members m
+    join auth.users u on u.id = m.user_id
+    where m.farm_id = fid
+    order by (m.role = 'owner') desc, u.email;
+end;
+$$;
+
+create or replace function public.add_member(fid uuid, member_email text, member_role text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  target uuid;
+begin
+  if not public.is_member(fid, array['owner']) then
+    raise exception 'forbidden';
+  end if;
+  if member_role not in ('editor', 'viewer') then
+    raise exception 'bad_role';
+  end if;
+  select id into target from auth.users
+    where lower(email) = lower(trim(member_email)) limit 1;
+  if target is null then
+    raise exception 'member_not_found';
+  end if;
+  if exists (select 1 from public.farm_members where farm_id = fid and user_id = target) then
+    raise exception 'already_member';
+  end if;
+  insert into public.farm_members (farm_id, user_id, role) values (fid, target, member_role);
+end;
+$$;
+
+create or replace function public.set_member_role(fid uuid, target uuid, new_role text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_member(fid, array['owner']) then
+    raise exception 'forbidden';
+  end if;
+  if new_role not in ('editor', 'viewer') then
+    raise exception 'bad_role';
+  end if;
+  update public.farm_members set role = new_role
+    where farm_id = fid and user_id = target and role <> 'owner';
+  if not found then
+    raise exception 'member_not_found';
+  end if;
+end;
+$$;
+
+create or replace function public.remove_member(fid uuid, target uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_member(fid, array['owner']) then
+    raise exception 'forbidden';
+  end if;
+  delete from public.farm_members
+    where farm_id = fid and user_id = target and role <> 'owner';
+  if not found then
+    raise exception 'member_not_found';
+  end if;
+end;
+$$;
+
+revoke all on function public.farm_members_list(uuid)            from public, anon;
+revoke all on function public.add_member(uuid, text, text)       from public, anon;
+revoke all on function public.set_member_role(uuid, uuid, text)  from public, anon;
+revoke all on function public.remove_member(uuid, uuid)          from public, anon;
+grant execute on function public.farm_members_list(uuid)           to authenticated;
+grant execute on function public.add_member(uuid, text, text)      to authenticated;
+grant execute on function public.set_member_role(uuid, uuid, text) to authenticated;
+grant execute on function public.remove_member(uuid, uuid)         to authenticated;
 
 -- ---------- ให้เครื่องอื่นเห็นการเปลี่ยนแปลงทันที (Realtime) ----------
 do $$

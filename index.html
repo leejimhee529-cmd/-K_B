@@ -53,6 +53,13 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .chips{display:flex;flex-wrap:wrap;gap:.5rem;padding:.15rem 0}
 .sy{display:inline-block;border-radius:999px;padding:.1rem .7rem;font-size:.875rem;font-weight:600;line-height:1.6}
 .sy-ok{background:#DCEFE0;color:#1D4B36}.sy-wait{background:#FBE7B8;color:#7A5200}.sy-bad{background:#F7D4CE;color:#8A2A18}
+.mem{display:flex;align-items:center;gap:.6rem;padding:.65rem 0;border-top:1px solid #EEF1EB}.mem:first-child{border-top:0}
+.mem .av{width:2.25rem;height:2.25rem;border-radius:50%;background:#DCEFE0;color:#1D4B36;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.rolepill{flex:none;display:inline-flex;align-items:center;min-height:2.75rem;border-radius:999px;padding:0 .8rem;font-size:.875rem;font-weight:600}
+.role-owner{background:#1D4B36;color:#fff}.role-editor{background:#DCEFE0;color:#1D4B36}.role-viewer{background:#E7ECF3;color:#3B4D66}
+.robanner{margin:.75rem 1rem 0;border-radius:1rem;padding:.7rem 1rem;font-weight:600;background:#E7ECF3;color:#3B4D66}.robanner-bad{background:#F7D4CE;color:#8A2A18}
+/* ผู้ดูอย่างเดียว: ซ่อนปุ่มที่ใช้แก้ข้อมูล (แถวรายการยังเห็นอยู่ แตะแล้วแอปจะบอกว่าแก้ไม่ได้) */
+.ro .btn[data-act=cow],.ro .btn[data-act=breed],.ro .btn[data-act=health],.ro .btn[data-act=fin],.ro .btn[data-act=check],.ro .btn[data-act=heat],.ro .btn[data-act=calve],.ro .btn[data-act=plot],.ro .btn[data-act=delplot],.ro .btn[data-act=gdo],.ro .btn[data-act=sample],.ro .btn[data-act=setres],.ro .btn[data-act=delcow],.ro .btn[data-act=delbreed],.ro .btn[data-act=delhealth],.ro .btn[data-act=delfin],.ro .btn[data-act=delglog],.ro .btn[data-act=skipnext],.ro [data-act=grain],.ro [data-act=photopick]{display:none!important}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:2.5rem;padding:0 .95rem;border-radius:99px;font-weight:500;background:#fff;color:#43534A;border:1.5px solid #D3DCD1}
 .chip[aria-pressed=true]{background:#1D4B36;border-color:#1D4B36;color:#fff}
@@ -535,7 +542,7 @@ function photoHero(c){
     : `<button type="button" class="ph ph-add ph-slim" data-act="photopick" data-id="${esc(c.id)}">${ic('camera','w-6 h-6')}<span><b class="block">ใส่รูปวัว</b><small>ถ่ายด้านข้าง ถือมือถือแนวนอน ให้เห็นทั้งตัว</small></span></button>`;
 }
 function photoSheet(id){
-  openSheet(id.startsWith('pl:') ? 'รูปแปลงหญ้า' : 'รูปวัว', `<div class="ph"><img src="${esc(PURL[id] || '')}" alt=""></div><div class="grid gap-3 mt-4"><button type="button" class="btn b-main" data-act="photopick" data-id="${esc(id)}">${ic('camera','w-5 h-5')}ถ่ายรูปหรือเลือกรูปใหม่</button><button type="button" class="btn b-redline" data-act="photodel" data-id="${esc(id)}">${ic('trash','w-5 h-5')}ลบรูป</button></div>`);
+  openSheet(id.startsWith('pl:') ? 'รูปแปลงหญ้า' : 'รูปวัว', `<div class="ph"><img src="${esc(PURL[id] || '')}" alt=""></div>${readOnly() ? '' : `<div class="grid gap-3 mt-4"><button type="button" class="btn b-main" data-act="photopick" data-id="${esc(id)}">${ic('camera','w-5 h-5')}ถ่ายรูปหรือเลือกรูปใหม่</button><button type="button" class="btn b-redline" data-act="photodel" data-id="${esc(id)}">${ic('trash','w-5 h-5')}ลบรูป</button></div>`}`);
 }
 
 /* ================= วันคลอดล่าสุด ================= */
@@ -877,17 +884,17 @@ function pageMoney(){
 /* ================= ข้อมูลและตั้งค่า ================= */
 function pageData(){
   const b = (act, id, icon, t, s) => `<button data-act="${act}" data-id="${id}" class="w-full flex items-center gap-3 px-4 py-3 text-left"><span class="text-pine">${ic(icon)}</span><span class="flex-1"><b class="block font-semibold">${t}</b><span class="block text-sm text-soft">${s}</span></span></button>`;
-  const opt = (name, vals, cur) => `<div class="seg">${vals.map(v => `<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''} data-set="${name}"><span>${v} วัน</span></label>`).join('')}</div>`;
+  const opt = (name, vals, cur) => `<div class="seg">${vals.map(v => `<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''} ${readOnly() ? 'disabled' : ''} data-set="${name}"><span>${v} วัน</span></label>`).join('')}</div>`;
   return `<div class="px-2 pt-3"><button data-act="back" class="btn !px-2 text-pine">${ic('left')}ย้อนกลับ</button></div>` + h1('ข้อมูลและตั้งค่า') + `<div class="px-4 grid gap-7">
-  ${syncCard()}
+  ${syncCard()}${membersCard()}
   <section>${h2('สำรองข้อมูล')}<p class="text-soft mb-3">${sess ? 'ข้อมูลซิงก์กับบัญชีของคุณแล้ว แต่ควรสำรองเป็นไฟล์ไว้ด้วยเสมอ เผื่อลบผิดหรือบัญชีมีปัญหา' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรสำรองเป็นไฟล์ไว้เสมอ'}</p>
   <p class="mb-3 font-semibold">สำรองล่าสุด: ${db.lastBackup ? thDate(db.lastBackup) : 'ยังไม่เคย'}</p>
-  <div class="grid grid-cols-2 gap-2"><button class="btn b-main" data-act="expjson">${ic('down','w-5 h-5')}ส่งออก JSON</button><button class="btn b-soft" data-act="import">${ic('up','w-5 h-5')}นำเข้าไฟล์</button></div><p class="text-sm text-soft mt-2">นำเข้าได้ทั้งไฟล์ JSON และ CSV ที่ส่งออกจากแอปนี้</p></section>
+  <div class="grid ${readOnly() ? '' : 'grid-cols-2'} gap-2"><button class="btn b-main" data-act="expjson">${ic('down','w-5 h-5')}ส่งออก JSON</button>${readOnly() ? '' : `<button class="btn b-soft" data-act="import">${ic('up','w-5 h-5')}นำเข้าไฟล์</button>`}</div>${readOnly() ? '' : '<p class="text-sm text-soft mt-2">นำเข้าได้ทั้งไฟล์ JSON และ CSV ที่ส่งออกจากแอปนี้</p>'}</section>
   <section>${h2('ส่งออกเป็น CSV เปิดใน Excel')}${listBox(b('expcsv','cows','cow','ทะเบียนวัว',`${db.cows.length} ตัว`)+b('expcsv','breed','heart','ผสมพันธุ์',`${db.breed.length} รายการ`)+b('expcsv','health','syringe','สุขภาพ',`${db.health.length} รายการ`)+b('expcsv','fin','wallet','รายรับ-รายจ่าย',`${db.fin.length} รายการ`)+b('expcsv','plots','sprout','แปลงหญ้า',`${db.plots.length} แปลง`)+b('expcsv','grass','drop','งานหญ้า',`${db.grass.length} รายการ`))}</section>
-  <section>${h2('ตั้งค่า')}<div class="bg-white rounded-2xl p-4 grid gap-5"><div><label for="farm" class="block font-semibold mb-1.5">ชื่อฟาร์ม</label><input id="farm" class="inp" maxlength="40" value="${esc(db.farm)}"></div>
+  <section>${h2('ตั้งค่า')}<div class="bg-white rounded-2xl p-4 grid gap-5"><div><label for="farm" class="block font-semibold mb-1.5">ชื่อฟาร์ม</label><input id="farm" class="inp" maxlength="40" value="${esc(db.farm)}" ${readOnly() ? 'disabled' : ''}></div>
   <fieldset><legend class="font-semibold mb-1.5">ตรวจท้องหลังผสม</legend>${opt('check',[30,45,60,90],db.set.check)}</fieldset><fieldset><legend class="font-semibold mb-1.5">เตือนว่าใกล้คลอดล่วงหน้า</legend>${opt('near',[14,30,45],db.set.near)}</fieldset></div>
   <p class="text-sm text-soft mt-3">แอปจัดกลุ่มตามอายุ: ลูกวัวไม่ถึง ${CALF_MONTHS} เดือน วัวรุ่น ${CALF_MONTHS} ถึง ${ADULT_MONTHS} เดือน แม่พันธุ์คือตัวเมียตั้งแต่ ${ADULT_MONTHS} เดือนหรือเคยผสมแล้ว เลือกกลุ่มเองได้ในหน้าแก้ไขวัว</p></section>
-  <button class="btn b-redline" data-act="clear">${ic('trash','w-5 h-5')}ล้างข้อมูลทั้งหมด</button></div>`;
+  ${isOwner() && !readOnly() ? `<button class="btn b-redline" data-act="clear">${ic('trash','w-5 h-5')}ล้างข้อมูลทั้งหมด</button>` : ''}</div>`;
 }
 
 /* ================= เส้นทางและการวาดหน้า ================= */
@@ -906,13 +913,16 @@ function render(){
     if (r.page === 'breed' && r.q === 'near') brF = 'near';
   }
   const y = scrollY;
-  $('#app').innerHTML = ({cows:pageCows, breed:pageBreed, health:pageHealth, money:pageMoney, data:pageData, grass:pageGrass, plot:() => pagePlot(r.id), cow:() => pageCow(r.id)}[r.page] || pageHome)();
+  const pageHtml = ({cows:pageCows, breed:pageBreed, health:pageHealth, money:pageMoney, data:pageData, grass:pageGrass, plot:() => pagePlot(r.id), cow:() => pageCow(r.id)}[r.page] || pageHome)();
+  $('#app').innerHTML = (r.page === '' || r.page === 'data' ? roBanner() : '') + pageHtml;
+  document.body.classList.toggle('ro', readOnly());
   const active = r.page === 'cow' ? 'cows' : r.page === 'plot' ? 'grass' : r.page;
   $('#nav').innerHTML = `<div class="grid" style="grid-template-columns:repeat(6,minmax(0,1fr))">${NAV.map(([p,i,t]) => `<a href="#/${p}" ${p===active ? 'aria-current="page"' : ''} class="flex flex-col items-center gap-1 pt-2 pb-2 text-sm ${p===active ? 'text-pine font-semibold' : 'text-soft'}"><span class="px-3 py-1 rounded-full ${p===active ? 'bg-band' : ''}">${ic(i)}</span>${t}</a>`).join('')}</div>`;
   const f = FAB[r.page], none = {cows:!db.cows.length, breed:!db.breed.length, health:!db.health.length, money:!db.fin.length, grass:!db.plots.length}[r.page];
-  $('#fab').innerHTML = f && !none ? `<button class="fab btn b-main !rounded-full !min-h-[3.5rem] !px-5 pointer-events-auto shadow-[0_8px_24px_-6px_rgb(18_51_36/.6)]" data-act="${f[0]}">${ic('plus')}${f[1]}</button>` : '';
+  $('#fab').innerHTML = f && !none && !readOnly() ? `<button class="fab btn b-main !rounded-full !min-h-[3.5rem] !px-5 pointer-events-auto shadow-[0_8px_24px_-6px_rgb(18_51_36/.6)]" data-act="${f[0]}">${ic('plus')}${f[1]}</button>` : '';
   scrollTo(0, h === lastRoute ? y : 0);
   lastRoute = h;
+  if ($('#memberlist')) loadMembers();
 }
 
 /* ================= แผ่นเลื่อนขึ้น (ปุ่มย้อนกลับของมือถือปิดได้) ================= */
@@ -1028,6 +1038,20 @@ function fail(form, name, msg){
 }
 const SUBMIT = {
   login(){ doAuth('in'); return false; },
+  chpw(f){
+    const cur = f.pw0.value, nw = f.pw1.value;       // อ่านจากช่องตรง ๆ ไม่ตัดช่องว่าง เพราะรหัสผ่านอาจมีช่องว่าง
+    let ok = true;
+    if (!cur) ok = fail(f, 'pw0', 'ใส่รหัสผ่านปัจจุบัน');
+    if (nw.length < 8) ok = fail(f, 'pw1', 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
+    else if (cur && nw === cur) ok = fail(f, 'pw1', 'รหัสใหม่ต้องไม่ซ้ำรหัสเดิม');
+    if (f.pw2.value !== nw) ok = fail(f, 'pw2', 'รหัสผ่านใหม่ซ้ำกันไม่ตรงกัน');
+    if (!ok) return false;
+    doChangePw(f, cur, nw); return false;
+  },
+  member(f, v){
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail(f, 'email', 'ใส่อีเมลให้ถูกต้อง');
+    addMember(f, v.email.toLowerCase(), v.role === 'viewer' ? 'viewer' : 'editor'); return false;
+  },
   cow(f, v, id){
     const old = cowOf(id); let ok = true;
     if (!v.tag) ok = fail(f,'tag','กรุณาใส่เบอร์ที่ขา');
@@ -1246,7 +1270,7 @@ async function readFile(file){
       incoming = normalize(raw); incomingPhotos = cleanPhotos(raw.photos);
       const np = Object.keys(incomingPhotos).length, s = `${incoming.cows.length} ตัว ผสมพันธุ์ ${incoming.breed.length} สุขภาพ ${incoming.health.length} บัญชี ${incoming.fin.length} รายการ${incoming.plots.length ? ` แปลงหญ้า ${incoming.plots.length} แปลง` : ''}${np ? ` รูป ${np} รูป` : ''}`;
       if (!db.cows.length && !db.breed.length && !db.health.length && !db.fin.length && !db.plots.length) { if (commit(() => { db = incoming; }, `นำเข้าวัว ${incoming.cows.length} ตัวแล้ว`)) importPhotos(incomingPhotos); return; }
-      openSheet('นำเข้าข้อมูล', `<p>ในไฟล์มีวัว ${s}</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="impmerge">รวมกับข้อมูลเดิม</button><p class="text-sm text-soft -mt-1">รายการที่ตรงกันจะใช้ข้อมูลจากไฟล์</p><button class="btn b-redline" data-act="impreplace">แทนที่ข้อมูลเดิมทั้งหมด</button></div>`);
+      openSheet('นำเข้าข้อมูล', `<p>ในไฟล์มีวัว ${s}</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="impmerge">รวมกับข้อมูลเดิม</button><p class="text-sm text-soft -mt-1">รายการที่ตรงกันจะใช้ข้อมูลจากไฟล์</p>${isOwner() ? '<button class="btn b-redline" data-act="impreplace">แทนที่ข้อมูลเดิมทั้งหมด</button>' : '<p class="text-sm text-soft">การแทนที่ข้อมูลเดิมทั้งหมดทำได้เฉพาะเจ้าของฟาร์ม</p>'}</div>`);
     } else {
       const job = importCSV(t); let res = '';
       commit(() => { res = job.run(); }, `นำเข้า${CSV[job.kind].file}แล้ว`, true) && toast(`${CSV[job.kind].file}: ${res}`, undoFn);
@@ -1299,6 +1323,25 @@ function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= 
 function sj(v){ return JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : x); }
 const hasLocal = () => KINDS.some(k => db[k].length);
 const isNet = e => e instanceof TypeError;
+/* สิทธิ์ในฟาร์ม: SY.role = owner | editor | viewer (ได้จากตาราง farm_members) SY.gone = ถูกเจ้าของนำออกจากฟาร์มแล้ว
+   ผู้ดูอย่างเดียวและผู้ที่ถูกนำออกแก้ข้อมูลในเครื่องไม่ได้ ส่วนการเขียนจริงฝั่งเซิร์ฟเวอร์ถูกกันด้วยกฎ RLS อีกชั้น
+   ล้างข้อมูลทั้งหมดและนำเข้าแบบแทนที่เป็นของเจ้าของ (กั้นที่หน้าจอ ฝั่งเซิร์ฟเวอร์แยกไม่ได้ว่าเป็นการล้างหรือแก้ธรรมดา) */
+const readOnly = () => !!SY.farm && (SY.role === 'viewer' || !!SY.gone);
+const isOwner = () => !SY.farm || !SY.role || SY.role === 'owner';
+const ROLE = {owner:'เจ้าของ', editor:'แก้ไขได้', viewer:'ดูอย่างเดียว'};
+const roMsg = () => SY.gone ? 'คุณถูกนำออกจากฟาร์มนี้แล้ว แก้ไขข้อมูลไม่ได้' : 'คุณเป็นผู้ดูอย่างเดียว แก้ไขข้อมูลไม่ได้';
+const roBanner = () => readOnly() ? `<div class="robanner ${SY.gone ? 'robanner-bad' : ''}">${esc(roMsg())}</div>` : '';
+const WRITE_ACTS = new Set(['cow','breed','health','fin','check','calve','heat','plot','gdo','grain','glog','delcow','delbreed','delhealth','delfin','delglog','delplot','skipnext','setres','sample','photopick','photodel','import','impmerge','impreplace','clear']);
+const OWNER_ACTS = new Set(['clear','impreplace']);
+/* ปุ่มนี้ใช้ไม่ได้ไหม: ถ้าใช้ไม่ได้ คืนข้อความบอกเหตุผล */
+function blockedAct(act, d){
+  if (readOnly()) {
+    if (act === 'task') return ['cut','water','fert'].includes(d.kind) ? '' : roMsg();
+    if (WRITE_ACTS.has(act)) return roMsg();
+  }
+  if (OWNER_ACTS.has(act) && !isOwner()) return 'เฉพาะเจ้าของฟาร์มทำได้';
+  return '';
+}
 
 function localRecs(){
   const o = {};
@@ -1310,7 +1353,7 @@ function localRecs(){
 
 /* เทียบข้อมูลปัจจุบันกับภาพล่าสุดที่ซิงก์แล้ว แล้วจดว่ารายการไหนรอส่ง (เรียกทุกครั้งที่ save) */
 function track(){
-  if (!SY.farm) return;
+  if (!SY.farm || SY.gone || SY.role === 'viewer') return;
   const cur = localRecs(), now = Date.now(), sh = SY.sh, pend = SY.pend; let any = false;
   for (const k in cur) {
     const h = hash(sj(cur[k])), s = sh[k];
@@ -1325,8 +1368,8 @@ function track(){
 }
 
 /* ---------- เข้าสู่ระบบ ---------- */
-async function authCall(path, body){
-  const r = await fetch(SB_URL + path, {method:'POST', headers:{apikey:SB_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+async function authCall(path, body, method = 'POST', tok = ''){
+  const r = await fetch(SB_URL + path, {method, headers:{apikey:SB_KEY, 'Content-Type':'application/json', ...(tok ? {Authorization:'Bearer ' + tok} : {})}, body:JSON.stringify(body)});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.msg || j.message || j.error_description || j.error || String(r.status)); e.status = r.status; e.code = j.error_code || j.code || ''; throw e; }
   return j;
@@ -1354,6 +1397,8 @@ async function sb(path, o = {}){
 function authMsg(e){
   if (isNet(e)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่เมื่อมีสัญญาณ';
   const m = e.message || '';
+  if (e.code === 'same_password') return 'รหัสใหม่ต้องไม่ซ้ำรหัสเดิม';
+  if (/^reauthentication/.test(e.code || '')) return 'ต้องเข้าสู่ระบบใหม่ก่อนเปลี่ยนรหัสผ่าน ให้ออกจากระบบแล้วเข้าสู่ระบบอีกครั้ง';
   if (/invalid login/i.test(m)) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
   if (/already registered|already been registered/i.test(m)) return 'อีเมลนี้สมัครไว้แล้ว ใช้ปุ่มเข้าสู่ระบบ';
   if (/signups? (not allowed|are disabled|disabled)/i.test(m) || e.code === 'signup_disabled') return 'ระบบปิดรับสมัครบัญชีใหม่แล้ว';
@@ -1378,7 +1423,7 @@ async function doAuth(mode){
   finally { btns.forEach(b => { b.disabled = false; }); }
 }
 async function doSignOut(){
-  const t = sess && sess.access_token; sess = null;
+  const t = sess && sess.access_token; sess = null; MEM = null; memAt = 0;
   try { localStorage.removeItem(AUTH_KEY); } catch {}
   setSync('idle'); render(); toast('ออกจากระบบแล้ว ข้อมูลในเครื่องยังอยู่');
   if (t) fetch(SB_URL + '/auth/v1/logout', {method:'POST', headers:{apikey:SB_KEY, Authorization:'Bearer ' + t}}).catch(() => {});
@@ -1387,13 +1432,19 @@ async function doSignOut(){
 /* ---------- ตั้งต้นครั้งแรกบนเครื่องนี้ ---------- */
 async function setupFarm(){
   if (db.sample) { db = blank(); save(); }       // ข้อมูลตัวอย่างไม่ซิงก์ ทิ้งได้
-  const m = await (await sb(`/rest/v1/farm_members?select=farm_id&user_id=eq.${sess.user.id}&limit=1`)).json();
-  let fid = m[0] && m[0].farm_id;
+  /* ถ้าเป็นสมาชิกหลายฟาร์ม ให้เลือกฟาร์มที่ถูกเชิญเข้าไปก่อน (ไม่ใช่ฟาร์มว่างที่ระบบสร้างให้ตัวเองตอนเข้าสู่ระบบครั้งแรก) */
+  const m = await (await sb(`/rest/v1/farm_members?select=farm_id,role&user_id=eq.${sess.user.id}`)).json();
+  const mine = m.find(x => x.role !== 'owner') || m[0];
+  let fid = mine && mine.farm_id, role = mine ? mine.role : 'owner';
   if (!fid) fid = await (await sb('/rest/v1/rpc/create_farm', {method:'POST', json:{farm_name:db.farm}})).json();
   const remoteHas = (await (await sb(`/rest/v1/records?select=id&farm_id=eq.${fid}&deleted=eq.false&limit=1`)).json()).length > 0;
-  if (!hasLocal()) { SY = {uid:sess.user.id, farm:fid, cursor:null, sh:{}, pend:{}}; jset(SYNC_KEY, SY); return true; }
-  choice = {fid, remoteHas};
+  if (!hasLocal()) { SY = {uid:sess.user.id, farm:fid, role, cursor:null, sh:{}, pend:{}}; jset(SYNC_KEY, SY); return true; }
+  choice = {fid, remoteHas, role};
   const n = `วัว ${db.cows.length} ตัว แปลงหญ้า ${db.plots.length} แปลง บัญชี ${db.fin.length} รายการ`;
+  if (role === 'viewer') {      // ผู้ดูอย่างเดียวส่งข้อมูลขึ้นฟาร์มไม่ได้ จึงเหลือทางเดียวคือใช้ข้อมูลของฟาร์ม
+    openSheet('พบข้อมูลในเครื่องนี้', `<p>ในเครื่องนี้มี ${n}</p><p class="mt-2">คุณเป็นผู้ดูอย่างเดียวของฟาร์มนี้ จึงส่งข้อมูลในเครื่องขึ้นฟาร์มไม่ได้ ต้องใช้ข้อมูลจากฟาร์มแทน แอปจะเก็บสำเนาข้อมูลเดิมของเครื่องนี้ไว้ให้ก่อน</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="syncpick" data-id="remote">ใช้ข้อมูลจากฟาร์ม ทิ้งของเครื่องนี้</button><p class="text-sm text-soft -mt-1">อยากเก็บของเครื่องนี้ไว้ ให้ปิดหน้านี้แล้วส่งออก JSON ก่อน</p></div>`);
+    return false;
+  }
   openSheet('พบข้อมูลในเครื่องนี้', `<p>ในเครื่องนี้มี ${n}</p>${remoteHas
     ? `<p class="mt-2">ในระบบก็มีข้อมูลฟาร์มอยู่แล้ว (จากเครื่องอื่น) เลือกวิธีที่จะใช้ แอปจะเก็บสำเนาข้อมูลเดิมของเครื่องนี้ไว้ให้ก่อน</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="syncpick" data-id="merge">รวมข้อมูลทั้งสองฝั่ง</button><p class="text-sm text-soft -mt-1">วัวเบอร์เดียวกันจะรวมเป็นตัวเดียว ถ้ามีข้อมูลต่างกันจะใช้ของเครื่องนี้</p><button class="btn b-redline" data-act="syncpick" data-id="remote">ใช้ข้อมูลจากระบบ ทิ้งของเครื่องนี้</button><p class="text-sm text-soft -mt-1">อยากเก็บของเครื่องนี้ไว้ ให้ปิดหน้านี้แล้วส่งออก JSON ก่อน</p></div>`
     : `<p class="mt-2">ในระบบยังไม่มีข้อมูล</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="syncpick" data-id="up">อัปโหลดข้อมูลในเครื่องขึ้นระบบ</button><button class="btn b-redline" data-act="syncpick" data-id="fresh">ไม่ใช้ข้อมูลนี้ เริ่มใหม่</button><p class="text-sm text-soft -mt-1">ถ้าเลือกเริ่มใหม่ ข้อมูลในเครื่องนี้จะถูกล้าง</p></div>`}`);
@@ -1401,12 +1452,12 @@ async function setupFarm(){
 }
 async function finishSetup(how){
   if (!choice || !sess) return;
-  const {fid} = choice; choice = null; closeSheet();
+  const {fid, role} = choice; choice = null; closeSheet();
   if (syncBusy) return; syncBusy = true; setSync('busy');
   try {
     try { localStorage.setItem(KEY + '-before-sync', JSON.stringify(db)); } catch {}
     const L = normalize(JSON.parse(JSON.stringify(db)));
-    SY = {uid:sess.user.id, farm:fid, cursor:null, sh:{}, pend:{}}; jset(SYNC_KEY, SY);
+    SY = {uid:sess.user.id, farm:fid, role, cursor:null, sh:{}, pend:{}}; jset(SYNC_KEY, SY);
     if (how === 'merge' || how === 'remote' || how === 'fresh') { db = blank(); save(); }
     if (how === 'merge' || how === 'remote') await pull();
     if (how === 'merge') { const map = mergeDb(L); for (const [o, n] of Object.entries(map)) if (o !== n && PHOTO[o] && !PHOTO[n]) { setPhotoMem(n, PHOTO[o]); idbPut(n, PHOTO[o]); } save(); }
@@ -1505,18 +1556,33 @@ async function syncNow(){
   if (syncBusy) { syncAgain = true; return; }
   if (db.sample) { setSync('sample'); return; }
   syncBusy = true; setSync('busy');
+  const who0 = SY.role + '|' + !!SY.gone;
   try {
     if (!SY.farm || SY.uid !== sess.user.id) { if (!await setupFarm()) { setSync('choose'); return; } }
+    else if (!await refreshRole()) { setSync('idle'); return; }
+    if (SY.role === 'viewer' && Object.keys(SY.pend).length) { setSync('viewerpend'); return; }
     await pull(); track(); await push();
     SY.at = Date.now(); jset(SYNC_KEY, SY); setSync('ok');
+    if (who0 !== SY.role + '|' + !!SY.gone && !dlg.open) render();      // สิทธิ์เพิ่งรู้หรือเพิ่งเปลี่ยน วาดหน้าใหม่ให้ปุ่มตรงสิทธิ์
   } catch (e) { setSync(isNet(e) ? 'offline' : [400, 401, 403].includes(e.status) && !sess ? 'login' : 'error', e.message); }
   finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon(); } }
+}
+
+/* ดูว่าเรายังเป็นสมาชิกของฟาร์มนี้ไหม และสิทธิ์ตอนนี้คืออะไร (เจ้าของอาจเปลี่ยนสิทธิ์หรือนำออก) คืนค่า false ถ้าถูกนำออก */
+async function refreshRole(){
+  const m = await (await sb(`/rest/v1/farm_members?select=farm_id,role&user_id=eq.${sess.user.id}`)).json();
+  const mine = m.find(x => x.farm_id === SY.farm);
+  if (!mine) { if (!SY.gone) { SY.gone = true; jset(SYNC_KEY, SY); if (!dlg.open) render(); } return false; }
+  if (SY.gone || SY.role !== mine.role) { delete SY.gone; SY.role = mine.role; jset(SYNC_KEY, SY); if (!dlg.open) render(); }
+  return true;
 }
 
 /* ---------- แสดงสถานะ ---------- */
 function setSync(s, m = ''){ syncSt = s; syncErr = m; paintSync(); }
 function syncText(){
   if (!sess) return SY.farm ? ['bad', 'ยังไม่ได้เข้าสู่ระบบ ไม่ซิงก์'] : null;
+  if (SY.gone) return ['bad', 'ถูกนำออกจากฟาร์มแล้ว'];
+  if (syncSt === 'viewerpend') return ['bad', 'มีรายการส่งไม่ได้ (ดูอย่างเดียว)'];
   const n = Object.keys(SY.pend).length;
   if (syncSt === 'busy') return ['wait', 'กำลังซิงก์…'];
   if (syncSt === 'choose') return ['wait', 'รอเลือกวิธีซิงก์'];
@@ -1534,15 +1600,93 @@ function paintSync(){
 }
 function syncInfo(){
   const t = syncText() || ['bad', ''], at = SY.at ? new Date(SY.at) : null;
-  return `<p><span class="sy sy-${t[0]}">${esc(t[1])}</span></p>${at && syncSt !== 'busy' ? `<p class="text-sm text-soft mt-2">ซิงก์ล่าสุด ${at.getDate()} ${MON[at.getMonth()]} ${at.getFullYear() + 543} เวลา ${pad(at.getHours())}:${pad(at.getMinutes())}</p>` : ''}${syncSt === 'error' && syncErr ? `<p class="text-sm text-clay-dark mt-2 break-words">${esc(syncErr)}</p>` : ''}`;
+  return `<p><span class="sy sy-${t[0]}">${esc(t[1])}</span></p>${at && syncSt !== 'busy' ? `<p class="text-sm text-soft mt-2">ซิงก์ล่าสุด ${at.getDate()} ${MON[at.getMonth()]} ${at.getFullYear() + 543} เวลา ${pad(at.getHours())}:${pad(at.getMinutes())}</p>` : ''}${syncSt === 'error' && syncErr ? `<p class="text-sm text-clay-dark mt-2 break-words">${esc(syncErr)}</p>` : ''}${SY.gone ? `<p class="text-sm text-clay-dark mt-2">เจ้าของฟาร์มนำคุณออกจากฟาร์มนี้แล้ว จึงซิงก์ไม่ได้ ข้อมูลในเครื่องนี้ยังดูได้ ถ้าคิดว่าผิดพลาดให้ติดต่อเจ้าของฟาร์ม</p>` : ''}${syncSt === 'viewerpend' && !SY.gone ? `<p class="text-sm text-clay-dark mt-2">สิทธิ์ของคุณเปลี่ยนเป็นดูอย่างเดียว แต่ในเครื่องมีรายการที่แก้ไว้ ${Object.keys(SY.pend).length} รายการที่ส่งไม่ได้</p><button class="btn b-redline w-full mt-3" data-act="discard">ทิ้งการแก้ไขในเครื่อง ใช้ข้อมูลจากฟาร์ม</button>` : ''}`;
 }
 function syncCard(){
   if (!sess) return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4">${SY.farm ? `<p class="mb-3"><span class="sy sy-bad">ยังไม่ได้เข้าสู่ระบบ ไม่ซิงก์</span></p>` : ''}<p class="text-soft">เข้าสู่ระบบเพื่อใช้ข้อมูลชุดเดียวกันบนมือถือและคอม ถ้าไม่เข้าสู่ระบบก็ใช้ต่อได้ ข้อมูลจะอยู่ในเครื่องนี้อย่างเดียว</p>
     <form id="authform" data-form="login" novalidate>${text('email','อีเมล','',{type:'email',attr:'inputmode="email" autocomplete="email" maxlength="80"'})}${text('password','รหัสผ่าน','',{type:'password',attr:'autocomplete="current-password" maxlength="72"',hint:'อย่างน้อย 8 ตัวอักษร'})}
     <div class="grid gap-3 mt-5"><button class="btn b-main">เข้าสู่ระบบ</button><button type="button" class="btn b-line" data-act="signup">สมัครบัญชีใหม่</button></div></form>
     <p class="text-sm text-soft mt-3">เมื่อเข้าสู่ระบบ ข้อมูลฟาร์มและรูปจะถูกเก็บบนเซิร์ฟเวอร์ของ Supabase ด้วย เฉพาะบัญชีของคุณเท่านั้นที่เปิดดูได้</p></div></section>`;
-  return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4"><p class="font-semibold break-words">${esc(sess.user.email)}</p><div id="syncinfo" class="mt-2">${syncInfo()}</div>
-    <div class="grid grid-cols-2 gap-2 mt-4"><button class="btn b-main" data-act="syncnow">ซิงก์ตอนนี้</button><button class="btn b-line" data-act="signout">ออกจากระบบ</button></div></div></section>`;
+  return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4"><p class="font-semibold break-words">${esc(sess.user.email)}</p>${SY.role && ROLE[SY.role] ? `<p class="text-sm text-soft mt-1">สิทธิ์ของคุณในฟาร์ม: <b class="text-ink">${ROLE[SY.role]}</b></p>` : ''}<div id="syncinfo" class="mt-2">${syncInfo()}</div>
+    <div class="grid grid-cols-2 gap-2 mt-4"><button class="btn b-main" data-act="syncnow">ซิงก์ตอนนี้</button><button class="btn b-line" data-act="signout">ออกจากระบบ</button></div>
+    <button class="btn b-soft w-full mt-2" data-act="chpw">เปลี่ยนรหัสผ่าน</button></div></section>`;
+}
+
+/* ---------- เปลี่ยนรหัสผ่าน (ทุกคนที่เข้าสู่ระบบอยู่) ---------- */
+const pwField = (name, label, ac, hint) => field(label, `<div style="position:relative"><input class="inp" style="padding-right:5rem" id="f-${name}" name="${name}" type="password" maxlength="72" autocomplete="${ac}"><button type="button" data-act="showpw" aria-label="แสดงหรือซ่อนรหัสผ่าน" style="position:absolute;right:.25rem;top:50%;transform:translateY(-50%);min-height:2.75rem;padding:0 .8rem;font-weight:600;color:#1D4B36">แสดง</button></div>`, {name, for:'f-' + name, hint});
+function pwSheet(){
+  openSheet('เปลี่ยนรหัสผ่าน', `<form data-form="chpw" novalidate>${pwField('pw0', 'รหัสผ่านปัจจุบัน', 'current-password')}${pwField('pw1', 'รหัสผ่านใหม่', 'new-password', 'อย่างน้อย 8 ตัวอักษร และต้องไม่ซ้ำรหัสเดิม')}${pwField('pw2', 'พิมพ์รหัสผ่านใหม่ซ้ำ', 'new-password')}
+    <div class="flex gap-3 mt-6"><button type="button" class="btn b-line flex-1" data-act="close">ยกเลิก</button><button class="btn b-main flex-1">เปลี่ยนรหัสผ่าน</button></div></form>`);
+}
+async function doChangePw(f, cur, nw){
+  if (!sess) return;
+  const btns = [...f.querySelectorAll('button')]; btns.forEach(b => b.disabled = true);
+  try {
+    let j;       // เช็กรหัสเดิมก่อน กันคนหยิบมือถือที่ล็อกอินค้างไว้ไปเปลี่ยน และได้ session ใหม่ที่เพิ่งเข้าสู่ระบบสำหรับการเปลี่ยนรหัส
+    try { j = await authCall('/auth/v1/token?grant_type=password', {email:sess.user.email, password:cur}); }
+    catch (e) { if (!isNet(e) && e.status === 400) return fail(f, 'pw0', 'รหัสผ่านปัจจุบันไม่ถูกต้อง'); throw e; }
+    setSess(j);
+    await authCall('/auth/v1/user', {password:nw}, 'PUT', sess.access_token);
+    closeSheet(); toast('เปลี่ยนรหัสผ่านแล้ว ครั้งหน้าเข้าสู่ระบบด้วยรหัสใหม่');
+  } catch (e) { fail(f, 'pw1', authMsg(e)); }
+  finally { btns.forEach(b => { b.disabled = false; }); }
+}
+
+/* ---------- สมาชิกฟาร์ม (เจ้าของเท่านั้น) ---------- */
+let MEM = null, memAt = 0;
+const signedAt = s => { if (!s) return 'ยังไม่เคยเข้าสู่ระบบ'; const d = new Date(s); return `เข้าสู่ระบบล่าสุด ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear() + 543} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function memberRows(){
+  if (MEM === null) return '<p class="text-soft">กำลังโหลดรายชื่อ…</p>';
+  if (!Array.isArray(MEM)) return `<p class="text-soft">โหลดรายชื่อไม่ได้ ต้องมีอินเทอร์เน็ต</p><button class="btn b-soft mt-3" data-act="memberreload">ลองใหม่</button>`;
+  return MEM.map(m => `<div class="mem"><span class="av" aria-hidden="true">${esc((m.email || '?').charAt(0).toUpperCase())}</span><span class="flex-1 min-w-0"><b class="block font-semibold break-words">${esc(m.email || '')}${m.user_id === sess.user.id ? ' (คุณ)' : ''}</b><span class="block text-sm text-soft">${esc(signedAt(m.last_sign_in_at))}</span></span>${m.role === 'owner' ? `<span class="rolepill role-owner">เจ้าของ</span>` : `<button class="rolepill role-${m.role === 'viewer' ? 'viewer' : 'editor'}" data-act="memberedit" data-id="${esc(m.user_id)}" aria-label="เปลี่ยนสิทธิ์ของ ${esc(m.email || '')}">${ROLE[m.role] || m.role} ▾</button>`}</div>`).join('');
+}
+function membersCard(){
+  if (!sess || !SY.farm || SY.gone || SY.role !== 'owner') return '';
+  return `<section>${h2('สมาชิกฟาร์ม')}<div class="bg-white rounded-2xl p-4"><div id="memberlist">${memberRows()}</div><div class="grid gap-2 mt-3"><button class="btn b-main" data-act="memberadd">เพิ่มสมาชิก</button><button class="btn b-soft" data-act="memberhelp">วิธีสร้างบัญชีให้สมาชิก</button></div><p class="text-sm text-soft mt-3">แตะป้ายสิทธิ์ของสมาชิกเพื่อเปลี่ยนสิทธิ์หรือนำออกจากฟาร์ม</p></div></section>`;
+}
+async function loadMembers(force){
+  if (!sess || !SY.farm || SY.gone || SY.role !== 'owner') return;
+  if (!force && Array.isArray(MEM) && Date.now() - memAt < 15000) return;
+  try { MEM = await (await sb('/rest/v1/rpc/farm_members_list', {method:'POST', json:{fid:SY.farm}})).json(); memAt = Date.now(); }
+  catch { MEM = 'err'; }
+  const box = $('#memberlist'); if (box) box.innerHTML = memberRows();
+}
+function memMsg(e){
+  if (isNet(e)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่เมื่อมีสัญญาณ';
+  const m = e.message || '';
+  if (m === 'member_not_found') return 'ไม่พบบัญชีอีเมลนี้ ต้องสร้างบัญชีให้เขาใน Supabase ก่อน ดูวิธีที่ปุ่ม "วิธีสร้างบัญชีให้สมาชิก" ในการ์ดสมาชิก';
+  if (m === 'already_member') return 'อีเมลนี้เป็นสมาชิกอยู่แล้ว';
+  if (m === 'forbidden') return 'เฉพาะเจ้าของฟาร์มจัดการสมาชิกได้';
+  if (e.status === 429) return 'ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่';
+  return 'ทำรายการไม่สำเร็จ (' + (m || e.status) + ')';
+}
+function memberSheet(){
+  openSheet('เพิ่มสมาชิก', `<form data-form="member" novalidate>${text('email', 'อีเมลของสมาชิก', '', {type:'email', attr:'inputmode="email" maxlength="80"'})}${seg('role', 'สิทธิ์', {editor:'แก้ไขได้', viewer:'ดูอย่างเดียว'}, 'editor')}
+    <p class="text-sm text-soft mt-2"><b>แก้ไขได้:</b> เพิ่ม แก้ ลบข้อมูลได้<br><b>ดูอย่างเดียว:</b> ดูและส่งออกไฟล์ได้ แก้ไม่ได้</p>
+    <p class="text-sm text-soft mt-2">ต้องสร้างบัญชีให้เขาใน Supabase ก่อน (ดูที่ปุ่ม "วิธีสร้างบัญชีให้สมาชิก")</p>${formEnd('เพิ่มเข้าฟาร์ม')}</form>`);
+}
+async function addMember(f, email, role){
+  const btns = [...f.querySelectorAll('button')]; btns.forEach(b => b.disabled = true);
+  try {
+    await sb('/rest/v1/rpc/add_member', {method:'POST', json:{fid:SY.farm, member_email:email, member_role:role}});
+    memAt = 0; closeSheet(); toast(`เพิ่ม ${email} เป็นสมาชิกแล้ว`); loadMembers(true);
+  } catch (e) { fail(f, 'email', memMsg(e)); }
+  finally { btns.forEach(b => { b.disabled = false; }); }
+}
+function memberEdit(id){
+  const m = Array.isArray(MEM) && MEM.find(x => x.user_id === id); if (!m) return;
+  const b = r => `<button class="btn ${m.role === r ? 'b-main' : 'b-line'}" data-act="setrole" data-id="${esc(id)}" data-r="${r}">${ROLE[r]}${m.role === r ? ' (ตอนนี้)' : ''}</button>`;
+  openSheet(esc(m.email || ''), `<p class="text-soft">เปลี่ยนสิทธิ์ของสมาชิกคนนี้</p><div class="grid gap-3 mt-4">${b('editor')}${b('viewer')}<button class="btn b-redline" data-act="rmmember" data-id="${esc(id)}">นำออกจากฟาร์ม</button></div>`);
+}
+async function memberCall(fn, json, ok){
+  try { await sb('/rest/v1/rpc/' + fn, {method:'POST', json:{fid:SY.farm, ...json}}); memAt = 0; closeSheet(); toast(ok); loadMembers(true); }
+  catch (e) { closeSheet(); toast(memMsg(e)); }
+}
+function memberHelp(){
+  const s = (n, t) => `<div class="flex gap-3 mt-3"><span class="w-6 h-6 rounded-full bg-pine text-white flex items-center justify-center flex-none text-sm font-semibold" style="margin-top:.1rem">${n}</span><span class="flex-1">${t}</span></div>`;
+  openSheet('สร้างบัญชีให้สมาชิก', `<p class="text-soft">ระบบปิดรับสมัครทั่วไปไว้ เจ้าของสร้างบัญชีให้สมาชิกแต่ละคนเอง</p>${s(1, 'เปิด Supabase เข้าโปรเจกต์ของฟาร์ม แล้วไปที่ <b>Authentication</b> → <b>Users</b>')}${s(2, 'กด <b>Add user</b> → <b>Create new user</b>')}${s(3, 'ใส่อีเมลกับรหัสผ่านชั่วคราว (8 ตัวขึ้นไป) และติ๊ก <b>Auto Confirm User</b>')}${s(4, 'กลับมาที่แอปนี้ กด <b>เพิ่มสมาชิก</b> ใส่อีเมลเดียวกัน เลือกสิทธิ์')}${s(5, 'บอกอีเมลและรหัสชั่วคราวให้เขา ให้เข้าสู่ระบบที่ลิงก์ของแอป แล้วกด <b>เปลี่ยนรหัสผ่าน</b> ในหน้าข้อมูลและตั้งค่า')}
+    <p class="mt-4 font-semibold text-clay-dark">ทำขั้น 4 ให้เสร็จก่อนบอกให้เขาเข้าสู่ระบบครั้งแรก ไม่งั้นแอปของเขาจะสร้างฟาร์มว่างให้ตัวเอง และเขาจะไม่เห็นข้อมูลของฟาร์มคุณ</p>
+    <p class="text-sm text-soft mt-3">ถ้าสมาชิกลืมรหัสผ่าน ให้เจ้าของเปิดผู้ใช้คนนั้นในหน้า Users ของ Supabase แล้วรีเซ็ตรหัสผ่านให้ (ชื่อปุ่มอาจต่างกันตามเวอร์ชันของ Supabase)</p><button class="btn b-main w-full mt-5" data-act="close">เข้าใจแล้ว</button>`);
 }
 setInterval(() => { if (sess && !document.hidden && !syncBusy && syncSt !== 'choose') syncNow(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess && syncSt !== 'choose') syncSoon(); });
@@ -1553,6 +1697,16 @@ const ACT = {
   signup:() => doAuth('up'),
   syncnow:() => syncNow(),
   syncpick:d => finishSetup(d.id),
+  discard:() => ask('ทิ้งการแก้ไขในเครื่อง?', 'รายการที่แก้ไว้ในเครื่องนี้และส่งไม่ได้จะหายไป แล้วใช้ข้อมูลจากฟาร์มแทน แอปจะเก็บสำเนาข้อมูลเดิมของเครื่องนี้ไว้ให้ก่อน', 'ทิ้งและใช้ข้อมูลฟาร์ม', () => { choice = {fid:SY.farm, role:SY.role}; finishSetup('remote'); }),
+  chpw:() => pwSheet(),
+  showpw:(d, el) => { const i = $('input', el.parentElement), show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = show ? 'ซ่อน' : 'แสดง'; },
+  memberadd:() => memberSheet(),
+  memberhelp:() => memberHelp(),
+  memberreload:() => { MEM = null; const box = $('#memberlist'); if (box) box.innerHTML = memberRows(); loadMembers(true); },
+  memberedit:d => memberEdit(d.id),
+  setrole:d => { const m = Array.isArray(MEM) && MEM.find(x => x.user_id === d.id); if (!m || m.role === d.r) { closeSheet(); return; } memberCall('set_member_role', {target:d.id, new_role:d.r}, `เปลี่ยนสิทธิ์เป็น ${ROLE[d.r]} แล้ว`); },
+  rmmember:d => { const m = Array.isArray(MEM) && MEM.find(x => x.user_id === d.id); if (!m) return;
+    ask(`นำ ${esc(m.email || '')} ออกจากฟาร์ม?`, 'เขาจะซิงก์ข้อมูลฟาร์มนี้ไม่ได้อีก แต่ข้อมูลที่ซิงก์ลงเครื่องของเขาไปแล้วจะยังอยู่ในเครื่องนั้น นำกลับมาจากเครื่องของเขาไม่ได้ ถ้าต้องการให้เขากลับเข้ามา เพิ่มอีเมลเขาใหม่ได้', 'นำออกจากฟาร์ม', () => memberCall('remove_member', {target:d.id}, 'นำสมาชิกออกจากฟาร์มแล้ว')); },
   signout:() => { const n = Object.keys(SY.pend).length; if (n) ask('ออกจากระบบ?', `มี ${n} รายการที่ยังไม่ได้ส่งขึ้นระบบ ถ้าออกตอนนี้ รายการเหล่านี้จะยังอยู่ในเครื่อง และส่งให้เมื่อเข้าสู่ระบบอีกครั้ง`, 'ออกจากระบบ', doSignOut); else doSignOut(); },
   close:() => closeSheet(), yes:() => { const f = onYes; onYes = null; closeSheet(f); },
   undo:() => { const f = undoFn; undoFn = null; f?.(); },
@@ -1611,9 +1765,15 @@ const ACT = {
 };
 let cameFrom = false;
 document.addEventListener('mousedown', e => { if (e.target.closest('.sugg')) e.preventDefault(); });   // แตะคำแนะนำแล้วช่องค้นหายังเปิดอยู่
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) ACT[el.dataset.act]?.(el.dataset, el); });
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const why = blockedAct(el.dataset.act, el.dataset);
+  if (why) { toast(why); return; }
+  ACT[el.dataset.act]?.(el.dataset, el);
+});
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
+  if (readOnly() && !['login', 'chpw'].includes(f.dataset.form)) { toast(roMsg()); return; }
   f.querySelectorAll('.bad').forEach(x => x.classList.remove('bad')); f.querySelectorAll('.err').forEach(x => x.hidden = true);
   const v = {}; new FormData(f).forEach((x, k) => v[k] = str(x));
   const again = f.dataset.form === 'heat' && e.submitter?.name === 'again', cowId = again && db.breed.find(b => b.id === f.dataset.id)?.cowId;
@@ -1632,6 +1792,10 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (readOnly() && (t.id === 'farm' || t.dataset.set || t.id === 'photofile' || t.id === 'file')) {
+    if (t.type === 'file') t.value = ''; else render();
+    toast(roMsg()); return;
+  }
   if (t.id === 'file' && t.files[0]) { readFile(t.files[0]); t.value = ''; }
   if (t.id === 'photofile' && t.files[0]) { usePhoto(t.files[0]); t.value = ''; }
   if (t.matches('[data-ev]')) calCount();
