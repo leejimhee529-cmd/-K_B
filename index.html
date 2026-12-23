@@ -51,6 +51,8 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .seg input:focus-visible+span{outline:3px solid #2F6F9F;outline-offset:1px}
 
 .chips{display:flex;flex-wrap:wrap;gap:.5rem;padding:.15rem 0}
+.sy{display:inline-block;border-radius:999px;padding:.1rem .7rem;font-size:.875rem;font-weight:600;line-height:1.6}
+.sy-ok{background:#DCEFE0;color:#1D4B36}.sy-wait{background:#FBE7B8;color:#7A5200}.sy-bad{background:#F7D4CE;color:#8A2A18}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:2.5rem;padding:0 .95rem;border-radius:99px;font-weight:500;background:#fff;color:#43534A;border:1.5px solid #D3DCD1}
 .chip[aria-pressed=true]{background:#1D4B36;border-color:#1D4B36;color:#fff}
@@ -249,8 +251,11 @@ function load(){
   catch { try { localStorage.setItem(KEY + '-เสีย', raw); } catch {} return blank(); }
 }
 function save(){
-  try { localStorage.setItem(KEY, JSON.stringify(db)); storageBroken = false; return true; }
-  catch { storageBroken = true; return false; }
+  let ok = true;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); storageBroken = false; }
+  catch { storageBroken = true; ok = false; }
+  if (ok) { try { track(); } catch {} }
+  return ok;
 }
 /* ทุกการแก้ไขผ่าน commit: บันทึก วาดหน้าใหม่ และกดเลิกทำได้ */
 function commit(fn, msg, undo){
@@ -441,7 +446,8 @@ const listBox = rows => `<div class="bg-white rounded-2xl divide-y divide-line o
 /* ================= รูปวัว ================= */
 /* รูปเก็บใน IndexedDB แยกจากข้อมูลอื่น (LocalStorage จุราว 5 MB) ไม่อยู่ใน db ไม่อยู่ใน CSV แต่รวมในไฟล์สำรอง JSON
    รูปวัวใช้คีย์ = รหัสวัว, รูปแปลงหญ้าใช้คีย์ 'pl:' + รหัสแปลง */
-const PHOTO = {}, PURL = {};          // รหัสวัว -> dataURL (เก็บและส่งออก) / blob URL (แสดงผล)
+const PHOTO = {}, PURL = {}, PHASH = {};
+let photosReady = false;          // รหัสวัว -> dataURL (เก็บและส่งออก) / blob URL (แสดงผล)
 const photoOwner = k => k.startsWith('pl:') ? !!plotOf(k.slice(3)) : !!cowOf(k);
 const PHOTO_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
 let idb = null, photoFor = null, formPhoto;
@@ -452,9 +458,9 @@ function dataBlob(d){
 }
 function setPhotoMem(id, d){
   if (PURL[id]) URL.revokeObjectURL(PURL[id]);
-  delete PHOTO[id]; delete PURL[id];
+  delete PHOTO[id]; delete PURL[id]; delete PHASH[id];
   if (!d) return;
-  try { PURL[id] = URL.createObjectURL(dataBlob(d)); PHOTO[id] = d; } catch {}
+  try { PURL[id] = URL.createObjectURL(dataBlob(d)); PHOTO[id] = d; PHASH[id] = hash(d); } catch {}
 }
 const idbOpen = () => new Promise(res => { try { const r = indexedDB.open('farm-wua-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); } catch { res(null); } });
 const idbPut = (id, d) => new Promise(res => { if (!idb) return res(false); try { const t = idb.transaction('p', 'readwrite'); d ? t.objectStore('p').put(d, id) : t.objectStore('p').delete(id); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); } catch { res(false); } });
@@ -468,11 +474,13 @@ async function photoInit(){
     if (ids.has(id)) setPhotoMem(id, d);
     else if (ids.size) idbPut(id, null);   // ลบรูปของวัวหรือแปลงที่ไม่มีแล้ว (ถ้าไม่มีวัวเลยจะไม่ลบ กันรูปหายเพราะโหลดข้อมูลไม่สำเร็จ)
   }
+  photosReady = true; track();
   render();
 }
 async function applyPhoto(id, d){
   setPhotoMem(id, d); render();
   const ok = await idbPut(id, d);
+  track();
   if (!ok && d) toast('เบราว์เซอร์นี้เก็บรูปถาวรไม่ได้ รูปจะหายเมื่อปิดหน้า ส่งออก JSON เพื่อเก็บรูปไว้');
   return ok;
 }
@@ -508,7 +516,7 @@ const cleanPhotos = p => { const o = {}; if (p && typeof p === 'object') for (co
 async function importPhotos(ph, map){
   let n = 0;
   for (const [oid, d] of Object.entries(ph || {})) { const id = map?.[oid] || oid; if (!photoOwner(id)) continue; setPhotoMem(id, d); await idbPut(id, d); n++; }
-  if (n) render();
+  if (n) { render(); track(); }
 }
 const thumb = c => `<span class="ph ph-sm">${PURL[c.id] ? `<img src="${esc(PURL[c.id])}" alt="" loading="lazy">` : ic('camera','w-5 h-5')}</span>`;
 function photoBoxHTML(src, plot){
@@ -737,7 +745,7 @@ function pageHome(){
   const tile = (label, num, href, hot) => `<a href="${href}" class="rounded-2xl px-3 py-4 ${hot ? 'bg-clay text-white' : 'bg-white'} shadow-[0_6px_20px_-8px_rgb(18_51_36/.35)]"><span class="block font-head font-medium text-[2.25rem] leading-none num">${num}</span><span class="block font-semibold mt-2 ${hot ? '' : 'text-soft'}">${label}</span></a>`;
   const ym = today().slice(0,7), m = monthSum(ym);
   return `<section class="relative h-[340px] overflow-hidden" style="color:${k.ink}">${scene(k)}
-    <div class="relative px-4 pt-5 flex justify-between items-start gap-3"><div class="min-w-0"><p>${k.hi}</p><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(db.farm)}</h1></div>
+    <div class="relative px-4 pt-5 flex justify-between items-start gap-3"><div class="min-w-0"><p>${k.hi}</p><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(db.farm)}</h1>${syncChip()}</div>
       <a href="#/data" aria-label="ตั้งค่าและสำรองข้อมูล" class="w-12 h-12 rounded-full bg-white text-ink flex items-center justify-center flex-none">${ic('gear')}</a></div>
     <div class="relative px-4 mt-5"><p class="font-semibold">วัวทั้งหมด</p><p class="flex items-baseline gap-2"><span class="font-head font-medium text-[4.5rem] leading-none num">${n}</span><span class="text-xl font-semibold">ตัว</span></p></div></section>
   <div class="px-4 -mt-12 relative">
@@ -853,7 +861,8 @@ function pageData(){
   const b = (act, id, icon, t, s) => `<button data-act="${act}" data-id="${id}" class="w-full flex items-center gap-3 px-4 py-3 text-left"><span class="text-pine">${ic(icon)}</span><span class="flex-1"><b class="block font-semibold">${t}</b><span class="block text-sm text-soft">${s}</span></span></button>`;
   const opt = (name, vals, cur) => `<div class="seg">${vals.map(v => `<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''} data-set="${name}"><span>${v} วัน</span></label>`).join('')}</div>`;
   return `<div class="px-2 pt-3"><button data-act="back" class="btn !px-2 text-pine">${ic('left')}ย้อนกลับ</button></div>` + h1('ข้อมูลและตั้งค่า') + `<div class="px-4 grid gap-7">
-  <section>${h2('สำรองข้อมูล')}<p class="text-soft mb-3">ข้อมูลเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรสำรองเป็นไฟล์ไว้เสมอ</p>
+  ${syncCard()}
+  <section>${h2('สำรองข้อมูล')}<p class="text-soft mb-3">${sess ? 'ข้อมูลซิงก์กับบัญชีของคุณแล้ว แต่ควรสำรองเป็นไฟล์ไว้ด้วยเสมอ เผื่อลบผิดหรือบัญชีมีปัญหา' : 'ข้อมูลเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ถ้าล้างเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรสำรองเป็นไฟล์ไว้เสมอ'}</p>
   <p class="mb-3 font-semibold">สำรองล่าสุด: ${db.lastBackup ? thDate(db.lastBackup) : 'ยังไม่เคย'}</p>
   <div class="grid grid-cols-2 gap-2"><button class="btn b-main" data-act="expjson">${ic('down','w-5 h-5')}ส่งออก JSON</button><button class="btn b-soft" data-act="import">${ic('up','w-5 h-5')}นำเข้าไฟล์</button></div><p class="text-sm text-soft mt-2">นำเข้าได้ทั้งไฟล์ JSON และ CSV ที่ส่งออกจากแอปนี้</p></section>
   <section>${h2('ส่งออกเป็น CSV เปิดใน Excel')}${listBox(b('expcsv','cows','cow','ทะเบียนวัว',`${db.cows.length} ตัว`)+b('expcsv','breed','heart','ผสมพันธุ์',`${db.breed.length} รายการ`)+b('expcsv','health','syringe','สุขภาพ',`${db.health.length} รายการ`)+b('expcsv','fin','wallet','รายรับ-รายจ่าย',`${db.fin.length} รายการ`)+b('expcsv','plots','sprout','แปลงหญ้า',`${db.plots.length} แปลง`)+b('expcsv','grass','drop','งานหญ้า',`${db.grass.length} รายการ`))}</section>
@@ -1000,6 +1009,7 @@ function fail(form, name, msg){
   return false;
 }
 const SUBMIT = {
+  login(){ doAuth('in'); return false; },
   cow(f, v, id){
     const old = cowOf(id); let ok = true;
     if (!v.tag) ok = fail(f,'tag','กรุณาใส่เบอร์ที่ขา');
@@ -1251,8 +1261,281 @@ function sampleDb(){
   return o;
 }
 
+/* ================= ซิงก์ข้อมูลกับ Supabase =================
+   แต่ละรายการ (วัว ผสม สุขภาพ บัญชี แปลง งานหญ้า รูป และตั้งค่า) เป็นหนึ่งแถวในตาราง records
+   เครื่องจำ "ภาพล่าสุดที่ซิงก์แล้ว" (SY.sh) ไว้ แล้วเทียบกับข้อมูลปัจจุบันทุกครั้งที่บันทึก
+   รายการไหนต่างไปจึงส่งขึ้นระบบ รายการไหนหายไปส่งเป็นป้ายลบ (ไม่ลบจริง) ถ้าสองเครื่องแก้รายการเดียวกัน ใครแก้ทีหลังชนะ
+   ข้อมูลยังเก็บในเครื่องเหมือนเดิม ไม่มีเน็ตก็ใช้ได้ แล้วค่อยส่งทีหลัง */
+const SB_URL = 'https://zwxftjwzpruyqkppaphj.supabase.co';
+const SB_KEY = 'sb_publishable_4Li0kgjqp20LIuwYuTXEeg_pdujpESe';     // คีย์สาธารณะ ปลอดภัยที่กฎสิทธิ์ (RLS) ในฐานข้อมูล
+const SYNC_KEY = 'farm-wua-sync-v1', AUTH_KEY = 'farm-wua-auth';
+const KINDS = ['cows', 'breed', 'health', 'fin', 'plots', 'grass'];
+const jget = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let sess = jget(AUTH_KEY), SY = jget(SYNC_KEY) || {};
+SY.sh = SY.sh || {}; SY.pend = SY.pend || {};
+let syncSt = 'idle', syncErr = '', syncBusy = false, syncAgain = false, syncT = null, choice = null;
+
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); }
+/* JSON ที่เรียงคีย์เสมอ เพื่อให้ตัวเลขเทียบ "ต่างหรือไม่" ไม่เพี้ยนเมื่อลำดับคีย์เปลี่ยน */
+function sj(v){ return JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : x); }
+const hasLocal = () => KINDS.some(k => db[k].length);
+const isNet = e => e instanceof TypeError;
+
+function localRecs(){
+  const o = {};
+  for (const k of KINDS) for (const r of db[k]) o[k + ':' + r.id] = r;
+  o['meta:main'] = {farm:db.farm, set:db.set};
+  if (photosReady) for (const k in PHASH) if (photoOwner(k)) o['photo:' + k] = {n:PHASH[k]};
+  return o;
+}
+
+/* เทียบข้อมูลปัจจุบันกับภาพล่าสุดที่ซิงก์แล้ว แล้วจดว่ารายการไหนรอส่ง (เรียกทุกครั้งที่ save) */
+function track(){
+  if (!SY.farm) return;
+  const cur = localRecs(), now = Date.now(), sh = SY.sh, pend = SY.pend; let any = false;
+  for (const k in cur) {
+    const h = hash(sj(cur[k])), s = sh[k];
+    if (s && !s.d && s.h === h) { if (pend[k]) { delete pend[k]; any = true; } continue; }
+    if (!pend[k] || pend[k].del || pend[k].h !== h) { pend[k] = {t:now, h}; any = true; }
+  }
+  for (const k in sh) if (!(k in cur) && !sh[k].d && (photosReady || !k.startsWith('photo:')) && !(pend[k] && pend[k].del)) { pend[k] = {t:now, del:true, h:''}; any = true; }
+  for (const k in pend) if (!(k in cur) && !pend[k].del && !(sh[k] && !sh[k].d)) { delete pend[k]; any = true; }   // สร้างแล้วลบก่อนซิงก์ ไม่ต้องส่งอะไร
+  if (any) jset(SYNC_KEY, SY);
+  if (sess && Object.keys(pend).length) syncSoon();
+  paintSync();
+}
+
+/* ---------- เข้าสู่ระบบ ---------- */
+async function authCall(path, body){
+  const r = await fetch(SB_URL + path, {method:'POST', headers:{apikey:SB_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.msg || j.message || j.error_description || j.error || String(r.status)); e.status = r.status; e.code = j.error_code || j.code || ''; throw e; }
+  return j;
+}
+function setSess(j){
+  sess = {access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user:{id:j.user.id, email:j.user.email}};
+  jset(AUTH_KEY, sess);
+}
+async function ensureAuth(){
+  if (!sess) throw Object.assign(new Error('ต้องเข้าสู่ระบบ'), {status:401});
+  if (sess.expires_at - 60 > Date.now() / 1000) return;
+  try { setSess(await authCall('/auth/v1/token?grant_type=refresh_token', {refresh_token:sess.refresh_token})); }
+  catch (e) {
+    if ([400, 401, 403].includes(e.status)) { sess = null; try { localStorage.removeItem(AUTH_KEY); } catch {} setSync('login'); if (!dlg.open) render(); }
+    throw e;
+  }
+}
+async function sb(path, o = {}){
+  await ensureAuth();
+  const json = o.json !== undefined;
+  const r = await fetch(SB_URL + path, {method:o.method || 'GET', headers:{apikey:SB_KEY, Authorization:'Bearer ' + sess.access_token, ...(json ? {'Content-Type':'application/json'} : {}), ...o.headers}, body:json ? JSON.stringify(o.json) : o.body});
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch {} const e = new Error(m || String(r.status)); e.status = r.status; throw e; }
+  return r;
+}
+function authMsg(e){
+  if (isNet(e)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่เมื่อมีสัญญาณ';
+  const m = e.message || '';
+  if (/invalid login/i.test(m)) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if (/already registered|already been registered/i.test(m)) return 'อีเมลนี้สมัครไว้แล้ว ใช้ปุ่มเข้าสู่ระบบ';
+  if (/signups? (not allowed|are disabled|disabled)/i.test(m) || e.code === 'signup_disabled') return 'ระบบปิดรับสมัครบัญชีใหม่แล้ว';
+  if (/password/i.test(m) && /(least|short|weak|characters)/i.test(m)) return 'รหัสผ่านสั้นหรือคาดเดาง่ายเกินไป';
+  if (e.status === 429) return 'ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่';
+  return 'ทำรายการไม่สำเร็จ (' + (m || e.status) + ')';
+}
+async function doAuth(mode){
+  const f = $('#authform'); if (!f) return;
+  f.querySelectorAll('.bad').forEach(x => x.classList.remove('bad')); f.querySelectorAll('.err').forEach(x => x.hidden = true);
+  const email = str(f.email.value).toLowerCase(), pw = f.password.value;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(f, 'email', 'ใส่อีเมลให้ถูกต้อง');
+  if (pw.length < 8) return fail(f, 'password', 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
+  const btns = [...f.querySelectorAll('button')]; btns.forEach(b => b.disabled = true);
+  try {
+    const j = mode === 'up' ? await authCall('/auth/v1/signup', {email, password:pw}) : await authCall('/auth/v1/token?grant_type=password', {email, password:pw});
+    if (!j.access_token) { fail(f, 'email', 'ต้องยืนยันอีเมลก่อน เปิดอีเมลแล้วกดลิงก์ จากนั้นกลับมากดเข้าสู่ระบบ'); return; }
+    setSess(j);
+    if (SY.uid && SY.uid !== sess.user.id) SY = {sh:{}, pend:{}};
+    jset(SYNC_KEY, SY); setSync('idle'); render(); toast(mode === 'up' ? 'สมัครและเข้าสู่ระบบแล้ว' : 'เข้าสู่ระบบแล้ว'); syncNow();
+  } catch (e) { fail(f, 'password', authMsg(e)); }
+  finally { btns.forEach(b => { b.disabled = false; }); }
+}
+async function doSignOut(){
+  const t = sess && sess.access_token; sess = null;
+  try { localStorage.removeItem(AUTH_KEY); } catch {}
+  setSync('idle'); render(); toast('ออกจากระบบแล้ว ข้อมูลในเครื่องยังอยู่');
+  if (t) fetch(SB_URL + '/auth/v1/logout', {method:'POST', headers:{apikey:SB_KEY, Authorization:'Bearer ' + t}}).catch(() => {});
+}
+
+/* ---------- ตั้งต้นครั้งแรกบนเครื่องนี้ ---------- */
+async function setupFarm(){
+  if (db.sample) { db = blank(); save(); }       // ข้อมูลตัวอย่างไม่ซิงก์ ทิ้งได้
+  const m = await (await sb(`/rest/v1/farm_members?select=farm_id&user_id=eq.${sess.user.id}&limit=1`)).json();
+  let fid = m[0] && m[0].farm_id;
+  if (!fid) fid = await (await sb('/rest/v1/rpc/create_farm', {method:'POST', json:{farm_name:db.farm}})).json();
+  const remoteHas = (await (await sb(`/rest/v1/records?select=id&farm_id=eq.${fid}&deleted=eq.false&limit=1`)).json()).length > 0;
+  if (!hasLocal()) { SY = {uid:sess.user.id, farm:fid, cursor:null, sh:{}, pend:{}}; jset(SYNC_KEY, SY); return true; }
+  choice = {fid, remoteHas};
+  const n = `วัว ${db.cows.length} ตัว แปลงหญ้า ${db.plots.length} แปลง บัญชี ${db.fin.length} รายการ`;
+  openSheet('พบข้อมูลในเครื่องนี้', `<p>ในเครื่องนี้มี ${n}</p>${remoteHas
+    ? `<p class="mt-2">ในระบบก็มีข้อมูลฟาร์มอยู่แล้ว (จากเครื่องอื่น) เลือกวิธีที่จะใช้ แอปจะเก็บสำเนาข้อมูลเดิมของเครื่องนี้ไว้ให้ก่อน</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="syncpick" data-id="merge">รวมข้อมูลทั้งสองฝั่ง</button><p class="text-sm text-soft -mt-1">วัวเบอร์เดียวกันจะรวมเป็นตัวเดียว ถ้ามีข้อมูลต่างกันจะใช้ของเครื่องนี้</p><button class="btn b-redline" data-act="syncpick" data-id="remote">ใช้ข้อมูลจากระบบ ทิ้งของเครื่องนี้</button><p class="text-sm text-soft -mt-1">อยากเก็บของเครื่องนี้ไว้ ให้ปิดหน้านี้แล้วส่งออก JSON ก่อน</p></div>`
+    : `<p class="mt-2">ในระบบยังไม่มีข้อมูล</p><div class="grid gap-3 mt-5"><button class="btn b-main" data-act="syncpick" data-id="up">อัปโหลดข้อมูลในเครื่องขึ้นระบบ</button><button class="btn b-redline" data-act="syncpick" data-id="fresh">ไม่ใช้ข้อมูลนี้ เริ่มใหม่</button><p class="text-sm text-soft -mt-1">ถ้าเลือกเริ่มใหม่ ข้อมูลในเครื่องนี้จะถูกล้าง</p></div>`}`);
+  return false;
+}
+async function finishSetup(how){
+  if (!choice || !sess) return;
+  const {fid} = choice; choice = null; closeSheet();
+  if (syncBusy) return; syncBusy = true; setSync('busy');
+  try {
+    try { localStorage.setItem(KEY + '-before-sync', JSON.stringify(db)); } catch {}
+    const L = normalize(JSON.parse(JSON.stringify(db)));
+    SY = {uid:sess.user.id, farm:fid, cursor:null, sh:{}, pend:{}}; jset(SYNC_KEY, SY);
+    if (how === 'merge' || how === 'remote' || how === 'fresh') { db = blank(); save(); }
+    if (how === 'merge' || how === 'remote') await pull();
+    if (how === 'merge') { const map = mergeDb(L); for (const [o, n] of Object.entries(map)) if (o !== n && PHOTO[o] && !PHOTO[n]) { setPhotoMem(n, PHOTO[o]); idbPut(n, PHOTO[o]); } save(); }
+    track(); await push();
+    SY.at = Date.now(); jset(SYNC_KEY, SY); setSync('ok'); render();
+  } catch (e) { setSync(isNet(e) ? 'offline' : 'error', e.message); render(); }
+  finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon(); } }
+}
+
+/* ---------- รูป ---------- */
+const photoPath = id => `${SY.farm}/${id.replace(/[^A-Za-z0-9_-]/g, '_')}-${hash(id)}`;
+async function upPhoto(id){
+  const d = PHOTO[id]; if (!d) return;
+  const b = dataBlob(d);
+  await sb('/storage/v1/object/photos/' + photoPath(id), {method:'POST', body:b, headers:{'Content-Type':b.type, 'x-upsert':'true'}});
+}
+const rmPhoto = id => sb('/storage/v1/object/photos/' + photoPath(id), {method:'DELETE'}).catch(() => {});
+async function dlPhoto(id){
+  const b = await (await sb('/storage/v1/object/authenticated/photos/' + photoPath(id))).blob();
+  const d = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+  if (typeof d !== 'string' || d.length > 4e6 || !PHOTO_RE.test(d)) throw Object.assign(new Error('รูปจากระบบไม่ถูกต้อง'), {status:404});
+  return d;
+}
+
+/* ---------- ดึงจากระบบ ---------- */
+async function pull(){
+  const since = SY.cursor ? new Date(Date.parse(SY.cursor) - 5000).toISOString() : '', rows = [];
+  for (let off = 0; ; off += 1000) {
+    const page = await (await sb(`/rest/v1/records?select=kind,id,data,t,deleted,updated_at&farm_id=eq.${SY.farm}${since ? '&updated_at=gte.' + encodeURIComponent(since) : ''}&order=updated_at.asc,kind.asc,id.asc&limit=1000&offset=${off}`)).json();
+    rows.push(...page); if (page.length < 1000) break;
+  }
+  if (!rows.length) return 0;
+  const work = JSON.parse(JSON.stringify(db)), take = [];
+  for (const r of rows) {
+    if (r.kind !== 'meta' && r.kind !== 'photo' && !KINDS.includes(r.kind)) continue;
+    const key = r.kind + ':' + r.id, s = SY.sh[key], p = SY.pend[key];
+    if (s && r.t <= s.t) continue;          // รู้อยู่แล้ว รวมถึงที่เครื่องนี้เพิ่งส่งเอง
+    if (p && p.t >= r.t) continue;          // แก้ในเครื่องนี้ใหม่กว่า จะส่งทับให้
+    take.push(r);
+    if (r.kind === 'photo') continue;
+    if (r.kind === 'meta') { if (!r.deleted && r.data) { work.farm = str(r.data.farm) || work.farm; if (r.data.set) work.set = r.data.set; } continue; }
+    const arr = work[r.kind], i = arr.findIndex(x => x.id === r.id);
+    if (r.deleted) { if (i >= 0) arr.splice(i, 1); }
+    else if (r.data && typeof r.data === 'object') { const rec = {...r.data, id:r.id}; if (i >= 0) arr[i] = rec; else arr.push(rec); }
+  }
+  const got = {};
+  for (const r of take) if (r.kind === 'photo' && !r.deleted && !(PHASH[r.id] && PHASH[r.id] === (r.data && r.data.n))) {
+    try { got[r.id] = await dlPhoto(r.id); } catch (e) { if (e.status !== 404) throw e; }
+  }
+  const cur0 = db;
+  if (take.length) {
+    db = normalize(work);
+    for (const r of take) {
+      const key = r.kind + ':' + r.id;
+      if (r.kind !== 'photo') {
+        const rec = r.kind === 'meta' ? {farm:db.farm, set:db.set} : db[r.kind].find(x => x.id === r.id);
+        SY.sh[key] = {h:rec ? hash(sj(rec)) : '', t:r.t, d:!!r.deleted || !rec};
+      }
+      delete SY.pend[key];
+    }
+    for (const r of take) if (r.kind === 'photo') {
+      const key = 'photo:' + r.id;
+      if (r.deleted) { setPhotoMem(r.id, null); idbPut(r.id, null); }
+      else if (got[r.id] && photoOwner(r.id)) { setPhotoMem(r.id, got[r.id]); await idbPut(r.id, got[r.id]); }
+      SY.sh[key] = {h:PHASH[r.id] ? hash(sj({n:PHASH[r.id]})) : '', t:r.t, d:!!r.deleted};
+      delete SY.pend[key];
+    }
+  }
+  SY.cursor = rows[rows.length - 1].updated_at; jset(SYNC_KEY, SY);
+  if (take.length) { save(); if (db !== cur0) render(); }
+  return take.length;
+}
+
+/* ---------- ส่งขึ้นระบบ ---------- */
+async function push(){
+  const cur = localRecs(), list = [];
+  for (const [k, p] of Object.entries(SY.pend)) {
+    const i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1);
+    if (p.del) list.push({k, p, row:{farm_id:SY.farm, kind, id, data:{}, t:p.t, deleted:true}});
+    else if (cur[k]) list.push({k, p, row:{farm_id:SY.farm, kind, id, data:cur[k], t:p.t, deleted:false}});
+    else delete SY.pend[k];
+  }
+  for (const x of list) if (x.row.kind === 'photo') { if (x.row.deleted) await rmPhoto(x.row.id); else await upPhoto(x.row.id); }
+  for (let i = 0; i < list.length; i += 200) {
+    const chunk = list.slice(i, i + 200);
+    await sb('/rest/v1/records?on_conflict=farm_id,kind,id', {method:'POST', json:chunk.map(x => x.row), headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+    chunk.forEach(x => { if (SY.pend[x.k] === x.p) delete SY.pend[x.k]; SY.sh[x.k] = {h:x.p.h || '', t:x.p.t, d:!!x.p.del}; });
+    jset(SYNC_KEY, SY);
+  }
+}
+
+/* ---------- ตัวสั่งงาน ---------- */
+function syncSoon(){ clearTimeout(syncT); if (sess) syncT = setTimeout(syncNow, 1500); }
+async function syncNow(){
+  if (!sess) return;
+  if (syncBusy) { syncAgain = true; return; }
+  if (db.sample) { setSync('sample'); return; }
+  syncBusy = true; setSync('busy');
+  try {
+    if (!SY.farm || SY.uid !== sess.user.id) { if (!await setupFarm()) { setSync('choose'); return; } }
+    await pull(); track(); await push();
+    SY.at = Date.now(); jset(SYNC_KEY, SY); setSync('ok');
+  } catch (e) { setSync(isNet(e) ? 'offline' : [400, 401, 403].includes(e.status) && !sess ? 'login' : 'error', e.message); }
+  finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncSoon(); } }
+}
+
+/* ---------- แสดงสถานะ ---------- */
+function setSync(s, m = ''){ syncSt = s; syncErr = m; paintSync(); }
+function syncText(){
+  if (!sess) return SY.farm ? ['bad', 'ยังไม่ได้เข้าสู่ระบบ ไม่ซิงก์'] : null;
+  const n = Object.keys(SY.pend).length;
+  if (syncSt === 'busy') return ['wait', 'กำลังซิงก์…'];
+  if (syncSt === 'choose') return ['wait', 'รอเลือกวิธีซิงก์'];
+  if (syncSt === 'sample') return ['wait', 'ข้อมูลตัวอย่างไม่ซิงก์'];
+  if (syncSt === 'error') return ['bad', 'ซิงก์ไม่สำเร็จ'];
+  if (syncSt === 'offline') return ['wait', n ? `ออฟไลน์ · รอส่ง ${n} รายการ` : 'ออฟไลน์'];
+  return n ? ['wait', `รอส่ง ${n} รายการ`] : ['ok', 'ซิงก์แล้ว ✓'];
+}
+const syncChip = () => { const t = syncText(); return t ? `<a href="#/data" data-syncchip class="sy sy-${t[0]}">${esc(t[1])}</a>` : ''; };
+function paintSync(){
+  const t = syncText();
+  document.querySelectorAll('[data-syncchip]').forEach(el => { if (!t) { el.remove(); return; } el.textContent = t[1]; el.className = 'sy sy-' + t[0]; });
+  const box = $('#syncinfo');
+  if (box) box.innerHTML = syncInfo();
+}
+function syncInfo(){
+  const t = syncText() || ['bad', ''], at = SY.at ? new Date(SY.at) : null;
+  return `<p><span class="sy sy-${t[0]}">${esc(t[1])}</span></p>${at && syncSt !== 'busy' ? `<p class="text-sm text-soft mt-2">ซิงก์ล่าสุด ${at.getDate()} ${MON[at.getMonth()]} ${at.getFullYear() + 543} เวลา ${pad(at.getHours())}:${pad(at.getMinutes())}</p>` : ''}${syncSt === 'error' && syncErr ? `<p class="text-sm text-clay-dark mt-2 break-words">${esc(syncErr)}</p>` : ''}`;
+}
+function syncCard(){
+  if (!sess) return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4">${SY.farm ? `<p class="mb-3"><span class="sy sy-bad">ยังไม่ได้เข้าสู่ระบบ ไม่ซิงก์</span></p>` : ''}<p class="text-soft">เข้าสู่ระบบเพื่อใช้ข้อมูลชุดเดียวกันบนมือถือและคอม ถ้าไม่เข้าสู่ระบบก็ใช้ต่อได้ ข้อมูลจะอยู่ในเครื่องนี้อย่างเดียว</p>
+    <form id="authform" data-form="login" novalidate>${text('email','อีเมล','',{type:'email',attr:'inputmode="email" autocomplete="email" maxlength="80"'})}${text('password','รหัสผ่าน','',{type:'password',attr:'autocomplete="current-password" maxlength="72"',hint:'อย่างน้อย 8 ตัวอักษร'})}
+    <div class="grid gap-3 mt-5"><button class="btn b-main">เข้าสู่ระบบ</button><button type="button" class="btn b-line" data-act="signup">สมัครบัญชีใหม่</button></div></form>
+    <p class="text-sm text-soft mt-3">เมื่อเข้าสู่ระบบ ข้อมูลฟาร์มและรูปจะถูกเก็บบนเซิร์ฟเวอร์ของ Supabase ด้วย เฉพาะบัญชีของคุณเท่านั้นที่เปิดดูได้</p></div></section>`;
+  return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4"><p class="font-semibold break-words">${esc(sess.user.email)}</p><div id="syncinfo" class="mt-2">${syncInfo()}</div>
+    <div class="grid grid-cols-2 gap-2 mt-4"><button class="btn b-main" data-act="syncnow">ซิงก์ตอนนี้</button><button class="btn b-line" data-act="signout">ออกจากระบบ</button></div></div></section>`;
+}
+setInterval(() => { if (sess && !document.hidden && !syncBusy && syncSt !== 'choose') syncNow(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sess && syncSt !== 'choose') syncSoon(); });
+addEventListener('online', () => { if (sess && syncSt !== 'choose') syncSoon(); });
+
 /* ================= การกดปุ่มทั้งหมด ================= */
 const ACT = {
+  signup:() => doAuth('up'),
+  syncnow:() => syncNow(),
+  syncpick:d => finishSetup(d.id),
+  signout:() => { const n = Object.keys(SY.pend).length; if (n) ask('ออกจากระบบ?', `มี ${n} รายการที่ยังไม่ได้ส่งขึ้นระบบ ถ้าออกตอนนี้ รายการเหล่านี้จะยังอยู่ในเครื่อง และส่งให้เมื่อเข้าสู่ระบบอีกครั้ง`, 'ออกจากระบบ', doSignOut); else doSignOut(); },
   close:() => closeSheet(), yes:() => { const f = onYes; onYes = null; closeSheet(f); },
   undo:() => { const f = undoFn; undoFn = null; f?.(); },
   back:() => { if (history.length > 1 && cameFrom) history.back(); else location.hash = parseRoute().page === 'cow' ? '#/cows' : '#/'; },
@@ -1301,7 +1584,7 @@ const ACT = {
   delfin:d => { if (commit(() => { db.fin = db.fin.filter(x => x.id !== d.id); }, 'ลบรายการแล้ว', true)) closeSheet(); },
   skipnext:d => { if (commit(() => { db.health.find(x => x.id === d.id).nextDone = true; }, 'ปิดการเตือนแล้ว', true)) closeSheet(); },
   sample:() => commit(() => { db = sampleDb(); }, 'ใส่ข้อมูลตัวอย่างแล้ว'),
-  clear:() => ask('ล้างข้อมูลทั้งหมด?', `วัว ${db.cows.length} ตัวและบันทึกทุกอย่างในเครื่องนี้จะถูกลบ ถ้ายังต้องใช้ ให้ส่งออก JSON ก่อน`, 'ล้างข้อมูล', () => commit(() => { const farm = db.sample ? undefined : db.farm, set = db.set; db = blank(); if (farm) db.farm = farm; db.set = set; }, 'ล้างข้อมูลแล้ว', true)),
+  clear:() => ask('ล้างข้อมูลทั้งหมด?', `วัว ${db.cows.length} ตัวและบันทึกทุกอย่างในเครื่องนี้จะถูกลบ${SY.farm ? ' และเพราะเปิดซิงก์อยู่ ข้อมูลในระบบและเครื่องอื่นจะถูกลบตามด้วย' : ''} ถ้ายังต้องใช้ ให้ส่งออก JSON ก่อน`, 'ล้างข้อมูล', () => commit(() => { const farm = db.sample ? undefined : db.farm, set = db.set; db = blank(); if (farm) db.farm = farm; db.set = set; }, 'ล้างข้อมูลแล้ว', true)),
   expjson:() => { const out = {...db, lastBackup:today(), photos:Object.fromEntries([...db.cows.map(c => c.id), ...db.plots.map(p => 'pl:' + p.id)].filter(k => PHOTO[k]).map(k => [k, PHOTO[k]]))}; download(`ฟาร์มวัว-${today()}.json`, JSON.stringify(out, null, 2), 'application/json'); commit(() => { db.lastBackup = today(); }, 'ส่งออกไฟล์ JSON แล้ว'); },
   expcsv:d => { const c = CSV[d.id], l = d.id === 'cows' ? [...db.cows].sort(tagSort) : d.id === 'plots' ? [...db.plots].sort((a,b) => a.name.localeCompare(b.name, 'th')) : [...db[d.id]].sort((a,b) => a.date.localeCompare(b.date)); download(`${c.file}-${today()}.csv`, toCSV([c.head, ...l.map(c.row)]), 'text/csv;charset=utf-8'); toast(`ส่งออก${c.file}แล้ว`); },
   import:() => $('#file').click(),
@@ -1343,7 +1626,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && la
 if (history.state?.sheet) history.replaceState(null, '');
 navigator.storage?.persist?.().catch(() => {});
 render();
-photoInit();
+photoInit().catch(() => {}).finally(() => { track(); if (sess) setTimeout(syncNow, 500); });
 </script>
 </body>
 </html>
