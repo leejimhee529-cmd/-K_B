@@ -746,14 +746,14 @@ function scene(k){
 }
 /* แถบแม่ใกล้คลอดที่หน้าหลัก: หัวข้อ จำนวน และ 2 ตัวที่ใกล้ที่สุด (เรียงตามวันคลอด) */
 function nearStrip(near){
-  const head = `<a href="#/breed?near" class="flex items-center gap-3 px-4 py-3.5"><span class="flex-1 font-semibold">แม่ใกล้คลอด ภายใน ${db.set.near} วัน</span><span class="font-head font-medium text-3xl leading-none num" style="color:${near.length ? '#B8431F' : '#6B7A70'}">${near.length}</span><span aria-hidden="true" style="color:${near.length ? '#B8431F' : '#6B7A70'};font-size:1.35rem;line-height:1">›</span></a>`;
-  if (!near.length) return `<div class="mt-2.5 bg-white rounded-2xl overflow-hidden" style="box-shadow:0 6px 20px -8px rgb(18 51 36/.25)">${head}</div>`;
+  const head = `<a href="#/breed?near" class="flex items-center gap-3 px-4" style="padding-top:.875rem;padding-bottom:.875rem"><span class="flex-1 font-semibold">แม่ใกล้คลอด ภายใน ${db.set.near} วัน</span><span class="font-head font-medium text-3xl leading-none num" style="color:${near.length ? '#B8431F' : '#6B7A70'}">${near.length}</span><span aria-hidden="true" style="color:${near.length ? '#B8431F' : '#6B7A70'};font-size:1.35rem;line-height:1">›</span></a>`;
+  if (!near.length) return `<div class="bg-white rounded-2xl overflow-hidden" style="margin-top:.75rem;box-shadow:0 6px 20px -8px rgb(18 51 36/.25)">${head}</div>`;
   const rows = near.slice(0, 2).map(b => {
     const c = cowOf(b.cowId), n = until(due(b));
     return `<a href="#/cow/${esc(b.cowId)}" class="flex items-center justify-between gap-3 min-h-[2.75rem]" style="border-top:1px solid #EEF1EB"><span class="min-w-0 truncate">เบอร์ <b class="num">${esc(c ? c.tag : '?')}</b>${c && c.name ? ' ' + esc(c.name) : ''}</span><b class="flex-none font-semibold text-clay-dark">${n < 0 ? `เลยมา ${-n} วัน` : rel(due(b))}</b></a>`;
   }).join('');
   const more = near.length > 2 ? `<a href="#/breed?near" class="block text-center text-pine font-semibold" style="border-top:1px solid #EEF1EB;line-height:2.75rem;min-height:2.75rem">ดูทั้งหมด ${near.length} ตัว</a>` : '';
-  return `<div class="mt-2.5 bg-white rounded-2xl overflow-hidden" style="border-left:6px solid #B8431F;box-shadow:0 6px 20px -8px rgb(184 67 31/.4)">${head}<div class="px-4" style="color:#4A5A50;font-size:.9375rem">${rows}</div>${more ? `<div class="px-4">${more}</div>` : ''}</div>`;
+  return `<div class="bg-white rounded-2xl overflow-hidden" style="margin-top:.75rem;border-left:6px solid #B8431F;box-shadow:0 6px 20px -8px rgb(184 67 31/.4)">${head}<div class="px-4" style="color:#4A5A50;font-size:.9375rem">${rows}</div>${more ? `<div class="px-4">${more}</div>` : ''}</div>`;
 }
 function pageHome(){
   const k = skyNow(), n = db.cows.length, g = {dam:0, young:0, calf:0, bull:0}, near = nearCows(), d = new Date();
