@@ -716,16 +716,23 @@ function skyNow(){
   if (h >= 16 && h < 19) return {hi:'สวัสดีตอนเย็น', a:'#F7B27A', b:'#FCE3BE', ink:'#2A1708', sun:'#E8552B', sy:128, hill:['#93A06F','#4C7A55','#1D4B36']};
   return {hi:'สวัสดีตอนค่ำ', a:'#0E2233', b:'#274A56', ink:'#FFFFFF', sun:'#F4EFD6', sy:50, hill:['#2F5A55','#214C42','#1D4B36'], night:1};
 }
-/* วัวบราห์มันมีโหนก ใส่ปลอกขาสีเหลือง */
-const cowArt = (x, y, s, body, dark) => `<g transform="translate(${x} ${y}) scale(${s})">
-  <path d="M8 25C2 30 4 42 3 52" fill="none" stroke="${body}" stroke-width="3" stroke-linecap="round"/><path d="M1 50h4l1 9H0z" fill="${dark}"/>
-  <g fill="${dark}"><path d="M20 46h8l-1 30h-6zM66 46h8l-1 30h-6z"/></g>
-  <path d="M8 27c3-7 12-8 22-7 10 1 18 1 25-1 2-9 7-13 12-12 6 1 7 7 9 12 6 0 11-3 15-8 3-3 8-4 12-1l12 15c2 3 0 7-4 7l-9 0c-5 5-9 11-12 18-3 8-13 9-22 7-14-3-27 1-39 0C14 56 4 42 8 27z" fill="${body}"/>
-  <g fill="${body}"><path d="M11 44h10l-1 32h-7zM76 44h10l-2 32h-7z"/></g>
-  <path d="M93 13c-7-2-11 2-12 9 6 2 11-1 14-6z" fill="${dark}"/><path d="M96 9c-1-4 0-8 4-10" fill="none" stroke="#EFE6D0" stroke-width="3" stroke-linecap="round"/>
-  <path d="M111 22l5 4c2 3 0 6-4 6h-6c0-4 2-8 5-10z" fill="${dark}"/><circle cx="102" cy="17" r="1.7" fill="#16241B"/>
-  <path d="M30 24c8-3 16 0 15 7s-12 10-18 5-4-10 3-12z" fill="${dark}" opacity=".55"/>
-  <rect x="75.5" y="59" width="10" height="7" rx="2" fill="#FFC629"/>
+/* วัวบราห์มันแดง ตัวสีแดงอิฐ มีโหนก เหนียงคอ หูห้อย ใส่ปลอกขาสีเหลือง (วาดในกรอบ 125x82 หันขวา) */
+const cowArt = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">
+  <path d="M22 27Q10 30 13 52" stroke="#A64B28" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="13.5" cy="55" rx="3" ry="5" fill="#4a2315"/>
+  <rect x="27" y="48" width="7" height="25" rx="2" fill="#C97A52"/><rect x="27" y="70" width="7" height="5" rx="1.5" fill="#3b2418"/>
+  <rect x="37" y="50" width="7" height="23" rx="2" fill="#AE5A36"/><rect x="37" y="70" width="7" height="5" rx="1.5" fill="#3b2418"/>
+  <rect x="81" y="50" width="7" height="23" rx="2" fill="#8E3B20"/><rect x="81" y="70" width="7" height="5" rx="1.5" fill="#3b2418"/>
+  <rect x="90" y="48" width="7" height="25" rx="2" fill="#A24A28"/><rect x="90" y="70" width="7" height="5" rx="1.5" fill="#3b2418"/>
+  <ellipse cx="82" cy="20" rx="13" ry="9" fill="#A9482A"/>
+  <path d="M22 32Q20 22 32 21Q55 18 80 21Q92 21 95 30L96 46Q96 55 88 55L30 55Q22 55 22 46Z" fill="#B5552E"/>
+  <path d="M55 21Q80 18 92 24L96 46Q96 55 88 55L60 55Q70 40 55 21Z" fill="#9A4224" opacity=".45"/>
+  <path d="M30 52Q60 58 90 52L90 55Q60 60 30 55Z" fill="#D49A74" opacity=".55"/>
+  <path d="M86 24Q100 21 106 30L108 44Q99 47 91 44Z" fill="#9A4224"/><path d="M92 44Q96 62 106 56Q110 50 106 44Z" fill="#9A4224"/>
+  <path d="M101 27Q113 24 119 35Q122 44 116 51Q108 54 103 46Z" fill="#B9592F"/>
+  <ellipse cx="118" cy="47" rx="5.5" ry="5" fill="#E0AE96"/><circle cx="119.5" cy="46" r="1" fill="#8b5c53"/><circle cx="110.5" cy="34" r="1.6" fill="#1b1b1b"/><circle cx="111" cy="33.4" r=".5" fill="#fff"/>
+  <path d="M100 29Q90 30 90 46Q93 52 98 44Q99 36 103 33Z" fill="#8A381D"/>
+  <path d="M105 26Q107 19 113 18" stroke="#3f2316" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <rect x="85" y="38" width="9" height="4" rx="1.5" fill="#FFC629"/>
 </g>`;
 function scene(k){
   const stars = k.night ? [[40,30],[120,60],[200,24],[250,70],[300,20],[160,100],[70,95],[440,40]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff" opacity=".8"/>`).join('') : '';
@@ -734,8 +741,19 @@ function scene(k){
   <rect width="480" height="340" fill="url(#sky)"/>${stars}<circle cx="318" cy="${k.sy + 48}" r="30" fill="${k.sun}"/>
   <path d="M0 222c70-40 130-34 200-8s150 4 280-42v170H0z" fill="${k.hill[0]}"/>
   <path d="M0 262c90-30 170-22 250-6s150-6 230-38v124H0z" fill="${k.hill[1]}"/>
-  ${cowArt(268, 178, .98, '#F3ECDD', '#A89A80')}${cowArt(196, 222, .5, '#B4714A', '#7C4527')}
+  ${cowArt(262, 168, 1.1)}${cowArt(170, 226, .56)}
   <path d="M0 292c120-24 300-28 480-10v60H0z" fill="${k.hill[2]}"/></svg>`;
+}
+/* แถบแม่ใกล้คลอดที่หน้าหลัก: หัวข้อ จำนวน และ 2 ตัวที่ใกล้ที่สุด (เรียงตามวันคลอด) */
+function nearStrip(near){
+  const head = `<a href="#/breed?near" class="flex items-center gap-3 px-4 py-3.5"><span class="flex-1 font-semibold">แม่ใกล้คลอด ภายใน ${db.set.near} วัน</span><span class="font-head font-medium text-3xl leading-none num" style="color:${near.length ? '#B8431F' : '#6B7A70'}">${near.length}</span><span aria-hidden="true" style="color:${near.length ? '#B8431F' : '#6B7A70'};font-size:1.35rem;line-height:1">›</span></a>`;
+  if (!near.length) return `<div class="mt-2.5 bg-white rounded-2xl overflow-hidden" style="box-shadow:0 6px 20px -8px rgb(18 51 36/.25)">${head}</div>`;
+  const rows = near.slice(0, 2).map(b => {
+    const c = cowOf(b.cowId), n = until(due(b));
+    return `<a href="#/cow/${esc(b.cowId)}" class="flex items-center justify-between gap-3 min-h-[2.75rem]" style="border-top:1px solid #EEF1EB"><span class="min-w-0 truncate">เบอร์ <b class="num">${esc(c ? c.tag : '?')}</b>${c && c.name ? ' ' + esc(c.name) : ''}</span><b class="flex-none font-semibold text-clay-dark">${n < 0 ? `เลยมา ${-n} วัน` : rel(due(b))}</b></a>`;
+  }).join('');
+  const more = near.length > 2 ? `<a href="#/breed?near" class="block text-center text-pine font-semibold" style="border-top:1px solid #EEF1EB;line-height:2.75rem;min-height:2.75rem">ดูทั้งหมด ${near.length} ตัว</a>` : '';
+  return `<div class="mt-2.5 bg-white rounded-2xl overflow-hidden" style="border-left:6px solid #B8431F;box-shadow:0 6px 20px -8px rgb(184 67 31/.4)">${head}<div class="px-4" style="color:#4A5A50;font-size:.9375rem">${rows}</div>${more ? `<div class="px-4">${more}</div>` : ''}</div>`;
 }
 function pageHome(){
   const k = skyNow(), n = db.cows.length, g = {dam:0, young:0, calf:0, bull:0}, near = nearCows(), d = new Date();
@@ -749,8 +767,8 @@ function pageHome(){
       <a href="#/data" aria-label="ตั้งค่าและสำรองข้อมูล" class="w-12 h-12 rounded-full bg-white text-ink flex items-center justify-center flex-none">${ic('gear')}</a></div>
     <div class="relative px-4 mt-5"><p class="font-semibold">วัวทั้งหมด</p><p class="flex items-baseline gap-2"><span class="font-head font-medium text-[4.5rem] leading-none num">${n}</span><span class="text-xl font-semibold">ตัว</span></p></div></section>
   <div class="px-4 -mt-12 relative">
-    <div class="grid grid-cols-3 gap-2.5">${tile('แม่พันธุ์', g.dam, '#/cows?dam')}${tile('วัวรุ่น', g.young, '#/cows?young')}${tile('ใกล้คลอด', near.length, '#/breed?near', near.length > 0)}</div>
-    ${n ? `<p class="mt-3 px-1 text-soft">และ <a class="underline underline-offset-4 py-2" href="#/cows?calf">ลูกวัว ${g.calf} ตัว</a> · <a class="underline underline-offset-4 py-2" href="#/cows?bull">ตัวผู้โต ${g.bull} ตัว</a></p>` : ''}
+    <div class="grid grid-cols-2 gap-2.5">${tile('แม่พันธุ์', g.dam, '#/cows?dam')}${tile('วัวรุ่น', g.young, '#/cows?young')}${tile('ลูกวัว', g.calf, '#/cows?calf')}${tile('ตัวผู้โต', g.bull, '#/cows?bull')}</div>
+    ${nearStrip(near)}
     ${n ? `<div class="sq mt-4"><div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-soft">${ic('search')}</span><input id="homeq" class="inp !pl-12 !min-h-[3.5rem] !text-lg" type="search" placeholder="เบอร์ที่ขา ชื่อ หรือสถานะ" aria-label="ค้นหาวัวจากเบอร์ที่ขา ชื่อ หรือสถานะ" autocomplete="off"></div>${suggest()}</div><div id="homelist" class="mt-2"></div>` : ''}
     ${storageBroken ? `<p class="mt-4 bg-clay-light text-clay-dark rounded-2xl p-4 font-semibold">เบราว์เซอร์นี้ไม่ยอมให้เก็บข้อมูล ข้อมูลจะหายเมื่อปิดหน้า ลองปิดโหมดไม่ระบุตัวตนหรือเปลี่ยนเบราว์เซอร์</p>` : ''}
     ${db.sample ? `<div class="mt-4 bg-[#FFF0C2] rounded-2xl p-4 flex items-center gap-3"><p class="flex-1">นี่คือข้อมูลตัวอย่าง</p><button class="btn b-line" data-act="clear">ล้างแล้วเริ่มจริง</button></div>` : ''}
