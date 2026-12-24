@@ -1475,9 +1475,19 @@ async function upPhoto(id){
   await sb('/storage/v1/object/photos/' + photoPath(id), {method:'POST', body:b, headers:{'Content-Type':b.type, 'x-upsert':'true'}});
 }
 const rmPhoto = id => sb('/storage/v1/object/photos/' + photoPath(id), {method:'DELETE'}).catch(() => {});
+/* Lockdown Mode ของ iPhone ไม่มี FileReader จึงมีทางสำรองที่อ่านไบต์ตรง ๆ */
+async function blobToDataUrl(b){
+  if (typeof FileReader !== 'undefined') {
+    return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+  }
+  const u = new Uint8Array(await (b.arrayBuffer ? b.arrayBuffer() : new Response(b).arrayBuffer()));
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return 'data:' + (b.type || 'image/jpeg') + ';base64,' + btoa(s);
+}
 async function dlPhoto(id){
   const b = await (await sb('/storage/v1/object/authenticated/photos/' + photoPath(id))).blob();
-  const d = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+  const d = await blobToDataUrl(b);
   if (typeof d !== 'string' || d.length > 4e6 || !PHOTO_RE.test(d)) throw Object.assign(new Error('รูปจากระบบไม่ถูกต้อง'), {status:404});
   return d;
 }
