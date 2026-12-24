@@ -808,7 +808,7 @@ function pageHome(){
       <a href="#/data" ${sess ? 'aria-label="ตั้งค่าและสำรองข้อมูล"' : ''} class="rounded-full bg-white text-ink flex items-center justify-center flex-none font-semibold" style="height:3rem;padding:0 1.1rem;font-size:1.0625rem;white-space:nowrap">${sess ? 'ตั้งค่า' : 'เข้าสู่ระบบ'}</a></div>
     <div class="relative px-4 mt-5"><p class="font-semibold">วัวทั้งหมด</p><p class="flex items-baseline gap-2"><span class="font-head font-medium text-[4.5rem] leading-none num">${n}</span><span class="text-xl font-semibold">ตัว</span></p></div></section>
   <div class="px-4 relative bg-paper" style="margin-top:-2.25rem;padding-top:.875rem;border-radius:1.4rem 1.4rem 0 0">
-    ${n ? `${searchBar('homeq')}<div id="homelist" class="mt-2"></div>` : ''}
+    ${searchBar('homeq')}<div id="homelist" class="mt-2"></div>
     <div class="grid grid-cols-2 gap-2.5" style="margin-top:1rem">${tile('แม่พันธุ์', g.dam, '#/cows?dam')}${tile('วัวรุ่น', g.young, '#/cows?young')}${tile('ลูกวัว', g.calf, '#/cows?calf')}${tile('ตัวผู้โต', g.bull, '#/cows?bull')}</div>
     ${nearStrip(near)}
     ${storageBroken ? `<p class="mt-4 bg-clay-light text-clay-dark rounded-2xl p-4 font-semibold">เบราว์เซอร์นี้ไม่ยอมให้เก็บข้อมูล ข้อมูลจะหายเมื่อปิดหน้า ลองปิดโหมดไม่ระบุตัวตนหรือเปลี่ยนเบราว์เซอร์</p>` : ''}
