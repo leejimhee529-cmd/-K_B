@@ -223,7 +223,7 @@ function normalize(raw){
   o.sample = !!raw.sample;
   const D = v => isDate(v) ? v : '', id = x => str(x.id) || uid();
   o.cows = arr('cows').filter(c => str(c.tag)).map(c => ({id:id(c), tag:str(c.tag), name:str(c.name), sex:pick(SEX,c.sex,'f'), birth:D(c.birth),
-    status:c.sex === 'm' ? 'open' : pick(STATUS,c.status,'open'), group:pick(GROUP,c.group,''), breed:str(c.breed), dam:str(c.dam), note:str(c.note), lastCalved:c.sex === 'm' ? '' : D(c.lastCalved)}));
+    status:c.sex === 'm' ? 'open' : pick(STATUS,c.status,'open'), group:pick(GROUP,c.group,''), breed:str(c.breed), dam:str(c.dam), sire:str(c.sire), note:str(c.note), lastCalved:c.sex === 'm' ? '' : D(c.lastCalved)}));
   const ids = new Set(o.cows.map(c => c.id));
   o.breed = arr('breed').filter(b => ids.has(b.cowId) && isDate(b.date)).map(b => ({id:id(b), cowId:b.cowId, date:b.date, method:pick(METHOD,b.method,'ai'),
     sire:str(b.sire), result:pick(RESULT,b.result,'wait'), endDate:D(b.endDate), heat:D(b.heat), note:str(b.note)}));
@@ -350,9 +350,41 @@ const h2 = (title, right='') => `<div class="flex items-center justify-between m
 const empty = (icon, title, text, btn='') => `<div class="text-center bg-white rounded-2xl px-6 py-10"><div class="mx-auto w-14 h-14 rounded-full bg-pine-light text-pine flex items-center justify-center">${ic(icon,'w-7 h-7')}</div><p class="font-head font-medium text-lg mt-4">${title}</p><p class="text-soft mt-1">${text}</p>${btn ? `<div class="mt-5">${btn}</div>` : ''}</div>`;
 const field = (label, input, o={}) => `<div class="mt-4" data-field="${o.name||''}"><label class="block font-semibold mb-1.5" ${o.for ? `for="${o.for}"` : ''}>${label}${o.opt ? ' <span class="font-normal text-soft">(ไม่บังคับ)</span>' : ''}</label>${input}${o.hint ? `<p class="text-sm text-soft mt-1.5">${o.hint}</p>` : ''}<p class="err text-sm font-semibold text-clay-dark mt-1.5" role="alert" hidden></p></div>`;
 const text = (name, label, val, o={}) => field(label, `<input class="inp" id="f-${name}" name="${name}" type="${o.type||'text'}" value="${esc(val)}" placeholder="${esc(o.ph||'')}" ${o.attr||''} autocomplete="off">`, {...o, name, for:'f-'+name});
-const dateF = (name, label, val, o={}) => field(label, `<input class="inp" id="f-${name}" name="${name}" type="date" value="${esc(val)}" ${o.max ? `max="${o.max}"` : ''} data-date><p class="text-sm text-soft mt-1.5" data-th>${val ? 'ตรงกับ '+thDate(val) : 'ยังไม่ได้เลือกวันที่'}</p>`, {...o, name, for:'f-'+name});
+/* ช่องวันที่: เลือก วัน เดือน ปี พ.ศ. 3 ช่อง ค่าจริงเก็บเป็น ค.ศ. (YYYY-MM-DD) ในช่องซ่อนชื่อเดิม โค้ดเดิมที่อ่านค่าจากฟอร์มจึงไม่ต้องแก้ */
+const dateF = (name, label, val, o={}) => {
+  const [vy, vm, vd] = isDate(val) ? val.split('-').map(Number) : [0, 0, 0], ty = +today().slice(0, 4);
+  const lo = Math.min(o.max ? ty - 40 : ty - 10, vy || 9999), hi = Math.max(o.max ? ty : ty + 5, vy);
+  const opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${t}</option>`, ys = [];
+  for (let y = hi; y >= lo; y--) ys.push(opt(y + 543, y + 543, y === vy));
+  const sl = (ph, list, id) => `<select class="inp" ${id ? `id="${id}"` : ''} data-dsel aria-label="${ph}" style="padding-left:.4rem;padding-right:.4rem">${opt('', ph, false)}${list}</select>`;
+  return field(label, `<div data-dgroup style="display:grid;grid-template-columns:.8fr 1.3fr 1fr;gap:.5rem">${sl('วัน', Array.from({length:31}, (_, i) => opt(i + 1, i + 1, i + 1 === vd)).join(''), `f-${name}-d`)}${sl('เดือน', MON.map((t, i) => opt(i + 1, t, i + 1 === vm)).join(''))}${sl('ปี พ.ศ.', ys.join(''))}</div><input type="hidden" id="f-${name}" name="${name}" value="${esc(val)}" data-date ${o.max ? `data-max="${o.max}"` : ''}><p class="text-sm text-soft mt-1.5" data-th>${val ? 'ตรงกับ '+thDate(val) : 'ยังไม่ได้เลือกวันที่'}</p>`, {...o, name, for:`f-${name}-d`});
+};
+/* อัปเดตช่องซ่อนจากช่องเลือก 3 ช่อง (ตรวจว่าวันที่มีจริง และไม่เกินวันสูงสุดของช่องนั้น) */
+function dateSel(t){
+  const g = t.closest('[data-dgroup]'), h = g.parentElement.querySelector('input[data-date]'), [d, m, y] = [...g.querySelectorAll('select')].map(s => +s.value);
+  let iso = '', msg = '';
+  if (d && m && y) {
+    const Y = y - 543, dt = new Date(Y, m - 1, d);
+    if (dt.getMonth() !== m - 1 || dt.getDate() !== d) msg = `เดือน ${MON[m - 1]} ไม่มีวันที่ ${d}`;
+    else if (h.dataset.max && `${Y}-${pad(m)}-${pad(d)}` > h.dataset.max) msg = 'เป็นวันที่ในอนาคตไม่ได้';
+    else iso = `${Y}-${pad(m)}-${pad(d)}`;
+  } else if (d || m || y) msg = 'เลือกให้ครบ วัน เดือน และปี';
+  h.value = iso; h.parentElement.querySelector('[data-th]').textContent = iso ? 'ตรงกับ ' + thDate(iso) : msg || 'ยังไม่ได้เลือกวันที่';
+}
+/* ตั้งค่าวันที่จากโค้ด (เช่นปุ่มลัด "อีก 21 วัน") ให้ช่องเลือกตามไปด้วย */
+function setDateField(h, iso){
+  const g = h.parentElement.querySelector('[data-dgroup]'), [y, m, d] = isDate(iso) ? iso.split('-').map(Number) : [0, 0, 0], [sd, sm, sy] = g.querySelectorAll('select');
+  if (y && ![...sy.options].some(o => +o.value === y + 543)) sy.insertBefore(new Option(y + 543, y + 543), sy.options[1]);
+  sd.value = d || ''; sm.value = m || ''; sy.value = y ? y + 543 : '';
+  h.value = isDate(iso) ? iso : ''; h.dispatchEvent(new Event('input', {bubbles:true}));
+}
 const seg = (name, label, map, val) => `<fieldset class="mt-4" data-field="${name}"><legend class="font-semibold mb-1.5">${label}</legend><div class="seg">${Object.entries(map).map(([k,v]) => `<label><input type="radio" name="${name}" value="${k}" ${k===val?'checked':''}><span>${v}</span></label>`).join('')}</div></fieldset>`;
 const sel = (name, label, opts, val, o={}) => field(label, `<select class="inp" id="f-${name}" name="${name}">${opts.map(([k,v]) => `<option value="${esc(k)}" ${k===val?'selected':''}>${esc(v)}</option>`).join('')}</select>`, {...o, name, for:'f-'+name});
+/* รายชื่อพ่อพันธุ์ที่แนะนำตอนพิมพ์: ตัวผู้ในทะเบียน และชื่อที่เคยใส่ไว้ (พิมพ์ชื่ออื่นเองก็ได้) */
+const bullName = c => `${c.tag}${c.name ? ' ' + c.name : ''}`;
+const sireNames = () => [...new Set([...db.cows.filter(c => c.sex === 'm').map(bullName), ...db.breed.map(b => b.sire), ...db.cows.map(c => c.sire)].map(str).filter(Boolean))];
+const sireList = () => `<datalist id="sirelist">${sireNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+const guessMethod = s => { s = str(s).toLowerCase(); return s && db.cows.some(c => c.sex === 'm' && (bullName(c).toLowerCase() === s || c.tag.toLowerCase() === s)) ? 'bull' : 'ai'; };
 const area = (name, label, val) => field(label, `<textarea class="inp" id="f-${name}" name="${name}" rows="2">${esc(val)}</textarea>`, {opt:1, name, for:'f-'+name});
 const formEnd = (label, delAct='') => `<div class="flex gap-3 mt-6">${delAct ? `<button type="button" class="btn b-redline" ${delAct}>${ic('trash','w-5 h-5')}ลบ</button>` : ''}<button class="btn b-main flex-1">${label}</button></div>`;
 
@@ -827,7 +859,7 @@ function pageCow(id){
     ${overCow(op)}${op ? `<section>${h2('รอบผสมปัจจุบัน')}${breedCard(op,false)}</section>` : fem && c.status !== 'open' ? `<p class="bg-[#E1EDF5] rounded-2xl p-4">สถานะ “${STATUS[c.status]}” แต่ยังไม่มีวันที่ผสม กดบันทึกผสมเพื่อให้คำนวณวันคลอด</p>` : ''}
     ${calvBox(c)}
     <section>${h2('ข้อมูลประจำตัว', `<button class="btn !px-2 text-pine" data-act="cow" data-id="${esc(id)}">${ic('edit','w-5 h-5')}แก้ไข</button>`)}<dl class="bg-white rounded-2xl px-4 py-1.5 divide-y divide-line">
-      ${row('เพศ', SEX[c.sex])}${row('วันเกิด', thDate(c.birth))}${fem ? row('สถานะ', statusPill(c)) : ''}${c.breed ? row('สายพันธุ์', esc(c.breed)) : ''}${dam ? row('แม่', `<a class="inline-flex items-center gap-2 underline underline-offset-4" href="#/cow/${esc(dam.id)}">${band(dam,'band-sm')}${esc(dam.name)}</a>`) : ''}${kids.length ? row(`ลูก ${kids.length} ตัว`, `<span class="flex flex-wrap gap-2 justify-end">${kids.map(x => `<a href="#/cow/${esc(x.id)}">${band(x,'band-sm')}</a>`).join('')}</span>`) : ''}${c.note ? row('หมายเหตุ', esc(c.note)) : ''}</dl></section>
+      ${row('เพศ', SEX[c.sex])}${row('วันเกิด', thDate(c.birth))}${fem ? row('สถานะ', statusPill(c)) : ''}${c.breed ? row('สายพันธุ์', esc(c.breed)) : ''}${dam ? row('แม่', `<a class="inline-flex items-center gap-2 underline underline-offset-4" href="#/cow/${esc(dam.id)}">${band(dam,'band-sm')}${esc(dam.name)}</a>`) : ''}${c.sire ? row('พ่อ', esc(c.sire)) : ''}${kids.length ? row(`ลูก ${kids.length} ตัว`, `<span class="flex flex-wrap gap-2 justify-end">${kids.map(x => `<a href="#/cow/${esc(x.id)}">${band(x,'band-sm')}</a>`).join('')}</span>`) : ''}${c.note ? row('หมายเหตุ', esc(c.note)) : ''}</dl></section>
     <section>${h2('ประวัติสุขภาพ')}${he.length ? listBox(he.map(h => healthRow(h,false)).join('')) : `<p class="bg-white rounded-2xl p-4 text-soft">ยังไม่มีบันทึกสุขภาพ</p>`}</section>
     ${past.length ? `<section>${h2('ประวัติผสมพันธุ์')}<div class="grid gap-3">${past.map(b => breedCard(b,false)).join('')}</div></section>` : ''}
     <button class="btn b-redline" data-act="delcow" data-id="${esc(id)}">${ic('trash','w-5 h-5')}ลบวัวตัวนี้</button>
@@ -956,13 +988,13 @@ function toast(msg, undo){
 
 /* ================= ฟอร์ม ================= */
 function cowForm(id){
-  const c = cowOf(id) || {tag:'', name:'', sex:'f', birth:'', status:'open', group:'', breed:'', dam:'', note:'', lastCalved:''}, dams = db.cows.filter(x => x.sex === 'f' && x.id !== id).sort(tagSort);
+  const c = cowOf(id) || {tag:'', name:'', sex:'f', birth:'', status:'open', group:'', breed:'', dam:'', sire:'', note:'', lastCalved:''}, dams =db.cows.filter(x => x.sex === 'f' && x.id !== id).sort(tagSort);
   formPhoto = undefined;
   openSheet(id ? 'แก้ไขข้อมูลวัว' : 'เพิ่มวัว', `<form data-form="cow" data-id="${esc(id||'')}" novalidate><div class="mt-2" data-field="photo"><div id="photobox">${photoBoxHTML(PURL[id] || '')}</div></div>
     ${text('tag','เบอร์ที่ขา',c.tag,{ph:'เช่น 012',attr:'maxlength="12" style="font-size:1.5rem;font-weight:600"'})}${text('name','ชื่อ',c.name,{opt:1,ph:'เช่น ทองดี',attr:'maxlength="40"'})}${seg('sex','เพศ',{f:'เมีย',m:'ผู้'},c.sex)}${dateF('birth','วันเกิด',c.birth,{opt:1,max:today()})}
-    <div data-status>${seg('status','สถานะ',STATUS,c.status)}<div data-bdate>${dateF('bdate','วันที่ผสม','',{opt:1,max:today(),hint:'ใส่แล้วแอปจะสร้างรอบผสมและคำนวณวันคลอดให้'})}</div>${dateF('lastCalved','วันคลอดล่าสุด',c.lastCalved || '',{opt:1,max:today(),hint:'ใส่เองได้ถ้าคลอดก่อนเริ่มใช้แอป ถ้าบันทึกการคลอดในแอป แอปจะใช้วันที่ใหม่สุด'})}</div>
-    <details class="mt-5" ${c.group||c.breed||c.dam||c.note ? 'open' : ''}><summary class="flex items-center gap-1 font-semibold text-pine min-h-[2.75rem]"><span class="chev transition-transform">${ic('right','w-5 h-5')}</span>ข้อมูลเพิ่มเติม</summary>
-    ${sel('group','กลุ่ม',[['','ให้แอปเลือกตามอายุ'],...Object.entries(GROUP)],c.group)}${text('breed','สายพันธุ์',c.breed,{ph:'เช่น บราห์มัน',attr:'maxlength="40"'})}${sel('dam','แม่',[['','ไม่ระบุ'],...dams.map(d => [d.id, `${d.tag} ${d.name}`])],c.dam)}${area('note','หมายเหตุ',c.note)}</details>
+    <div data-status>${seg('status','สถานะ',STATUS,c.status)}<div data-bdate>${dateF('bdate','วันที่ผสม','',{opt:1,max:today(),hint:'ใส่แล้วแอปจะสร้างรอบผสมและคำนวณวันคลอดให้'})}${text('bsire','พ่อพันธุ์ที่ผสม','',{opt:1,ph:'พิมพ์ชื่อ เบอร์ หรือรหัสน้ำเชื้อ',attr:'maxlength="60" list="sirelist"'})}</div>${dateF('lastCalved','วันคลอดล่าสุด',c.lastCalved || '',{opt:1,max:today(),hint:'ใส่เองได้ถ้าคลอดก่อนเริ่มใช้แอป ถ้าบันทึกการคลอดในแอป แอปจะใช้วันที่ใหม่สุด'})}</div>
+    <details class="mt-5" ${c.group||c.breed||c.dam||c.sire||c.note ? 'open' : ''}><summary class="flex items-center gap-1 font-semibold text-pine min-h-[2.75rem]"><span class="chev transition-transform">${ic('right','w-5 h-5')}</span>ข้อมูลเพิ่มเติม</summary>
+    ${sel('group','กลุ่ม',[['','ให้แอปเลือกตามอายุ'],...Object.entries(GROUP)],c.group)}${text('breed','สายพันธุ์',c.breed,{ph:'เช่น บราห์มัน',attr:'maxlength="40"'})}${sel('dam','แม่',[['','ไม่ระบุ'],...dams.map(d => [d.id, `${d.tag} ${d.name}`])],c.dam)}${text('sire','พ่อ',c.sire,{opt:1,ph:'พิมพ์ชื่อ เบอร์ หรือรหัสน้ำเชื้อ',attr:'maxlength="60" list="sirelist"'})}${area('note','หมายเหตุ',c.note)}</details>${sireList()}
     ${formEnd('บันทึก')}</form>`);
   cowFormSync();
 }
@@ -974,7 +1006,7 @@ function cowFormSync(){
 function breedForm(id, cowId){
   const b = db.breed.find(x => x.id === id) || {cowId:cowId||'', date:today(), method:'ai', sire:'', result:'wait', endDate:'', heat:'', note:''};
   openSheet(id ? 'แก้ไขการผสม' : 'บันทึกการผสม', `<form data-form="breed" data-id="${esc(id||'')}" novalidate>
-    ${picker(b.cowId,{female:1})}${dateF('date','วันที่ผสม',b.date,{max:today()})}<div data-calc></div>${seg('method','วิธีผสม',METHOD,b.method)}${text('sire','พ่อพันธุ์ หรือเบอร์น้ำเชื้อ',b.sire,{opt:1,attr:'maxlength="60"'})}
+    ${picker(b.cowId,{female:1})}${dateF('date','วันที่ผสม',b.date,{max:today()})}<div data-calc></div>${text('sire','พ่อพันธุ์ หรือเบอร์น้ำเชื้อ',b.sire,{opt:1,ph:'พิมพ์ชื่อ เบอร์ หรือรหัสน้ำเชื้อ',attr:'maxlength="60" list="sirelist"'})}${sireList()}
     ${id ? sel('result','ผล',Object.entries(RESULT),b.result) + `<div data-end>${dateF('endDate','วันที่คลอด',b.endDate,{max:today()})}</div><div data-heat>${dateF('heat','วันที่กลับสัด',b.heat,{max:today()})}</div>` : ''}${area('note','หมายเหตุ',b.note)}${formEnd('บันทึก', id ? `data-act="delbreed" data-id="${esc(id)}"` : '')}</form>`);
   breedFormSync();
 }
@@ -1062,10 +1094,10 @@ const SUBMIT = {
     const wantB = v.sex === 'f' && v.status !== 'open' && !openOf(id) && v.bdate;
     if (wantB && (v.bdate > today() || (v.birth && v.bdate <= v.birth))) ok = fail(f,'bdate','วันที่ผสมต้องอยู่หลังวันเกิดและไม่เกินวันนี้');
     if (!ok) return;
-    const c = {id:old?.id || uid(), tag:v.tag, name:v.name, sex:v.sex, birth:v.birth, status:'open', group:v.group, breed:v.breed, dam:v.dam, note:v.note, lastCalved:v.sex === 'f' ? v.lastCalved : ''};
+    const c = {id:old?.id || uid(), tag:v.tag, name:v.name, sex:v.sex, birth:v.birth, status:'open', group:v.group, breed:v.breed, dam:v.dam, sire:v.sire, note:v.note, lastCalved:v.sex === 'f' ? v.lastCalved : ''};
     const saved = commit(() => {
       if (old) db.cows[db.cows.indexOf(old)] = c; else db.cows.push(c);
-      if (wantB) putBreed({id:uid(), cowId:c.id, date:v.bdate, method:'ai', sire:'', result:v.status === 'preg' ? 'preg' : 'wait', endDate:'', heat:'', note:''});
+      if (wantB) putBreed({id:uid(), cowId:c.id, date:v.bdate, method:guessMethod(v.bsire), sire:v.bsire, result:v.status === 'preg' ? 'preg' : 'wait', endDate:'', heat:'', note:''});
       else applyStatus(c, v.sex === 'm' ? 'open' : v.status);
     }, old ? `แก้ไขเบอร์ ${v.tag} แล้ว` : `เพิ่มวัวเบอร์ ${v.tag} แล้ว`);
     if (saved && formPhoto !== undefined) applyPhoto(c.id, formPhoto);
@@ -1081,7 +1113,7 @@ const SUBMIT = {
     if (result === 'calved' && (!isDate(v.endDate) || v.endDate < v.date || v.endDate > today())) ok = fail(f,'endDate','วันที่คลอดต้องอยู่หลังวันผสมและไม่เกินวันนี้');
     if (result === 'heat' && (!isDate(v.heat) || v.heat <= v.date || v.heat > today())) ok = fail(f,'heat','วันที่กลับสัดต้องอยู่หลังวันผสมและไม่เกินวันนี้');
     if (!ok) return;
-    return commit(() => putBreed({id:old?.id || uid(), cowId:c.id, date:v.date, method:v.method, sire:v.sire, result, endDate:result === 'calved' ? v.endDate : '', heat:result === 'heat' ? v.heat : '', note:v.note}), isOpen({result}) ? `บันทึกแล้ว กำหนดคลอด ${thDate(addDays(v.date,GESTATION))}` : 'บันทึกแล้ว');
+    return commit(() => putBreed({id:old?.id || uid(), cowId:c.id, date:v.date, method:old && old.sire === v.sire ? old.method : guessMethod(v.sire), sire:v.sire, result, endDate:result === 'calved' ? v.endDate : '', heat:result === 'heat' ? v.heat : '', note:v.note}), isOpen({result}) ? `บันทึกแล้ว กำหนดคลอด ${thDate(addDays(v.date,GESTATION))}` : 'บันทึกแล้ว');
   },
   heat(f, v, id){
     const b = db.breed.find(b => b.id === id);
@@ -1095,7 +1127,7 @@ const SUBMIT = {
     if (!ok) return;
     return commit(() => {
       putBreed({...b, result:'calved', endDate:v.date});
-      if (v.tag) db.cows.push({id:uid(), tag:v.tag, name:'', sex:v.sex, birth:v.date, status:'open', group:'', breed:cowOf(b.cowId).breed, dam:b.cowId, note:'', lastCalved:''});
+      if (v.tag) db.cows.push({id:uid(), tag:v.tag, name:'', sex:v.sex, birth:v.date, status:'open', group:'', breed:cowOf(b.cowId).breed, dam:b.cowId, sire:b.sire || '', note:'', lastCalved:''});
     }, v.tag ? `บันทึกการคลอดและเพิ่มลูกวัวเบอร์ ${v.tag} แล้ว` : 'บันทึกการคลอดแล้ว', true);
   },
   health(f, v, id){
@@ -1163,7 +1195,7 @@ function download(name, content, type){
 const inv = (map, v) => Object.keys(map).find(k => map[k] === str(v) || k === str(v));
 const tagOf = id => id === 'all' ? 'ทั้งฝูง' : cowOf(id)?.tag || '';
 const CSV = {
-  cows:{file:'ทะเบียนวัว', head:['รหัส','เบอร์ที่ขา','ชื่อ','เพศ','วันเกิด','สถานะ','กลุ่ม','สายพันธุ์','เบอร์แม่','หมายเหตุ','วันคลอดล่าสุด (กรอกเอง)'], key:'วันเกิด', row:c => [c.id,c.tag,c.name,SEX[c.sex],c.birth,c.sex === 'f' ? STATUS[c.status] : '',GROUP[c.group]||'',c.breed,tagOf(c.dam),c.note,c.lastCalved||'']},
+  cows:{file:'ทะเบียนวัว', head:['รหัส','เบอร์ที่ขา','ชื่อ','เพศ','วันเกิด','สถานะ','กลุ่ม','สายพันธุ์','เบอร์แม่','พ่อ','หมายเหตุ','วันคลอดล่าสุด (กรอกเอง)'], key:'วันเกิด', row:c => [c.id,c.tag,c.name,SEX[c.sex],c.birth,c.sex === 'f' ? STATUS[c.status] : '',GROUP[c.group]||'',c.breed,tagOf(c.dam),c.sire||'',c.note,c.lastCalved||'']},
   breed:{file:'ผสมพันธุ์', head:['รหัส','เบอร์ที่ขา','วันที่ผสม','วิธีผสม','พ่อพันธุ์','วันตรวจท้อง','กำหนดคลอด','ผล','วันที่คลอด','วันที่กลับสัด','หมายเหตุ'], key:'วันที่ผสม', row:b => [b.id,tagOf(b.cowId),b.date,METHOD[b.method],b.sire,checkDay(b),due(b),RESULT[b.result],b.endDate,b.heat,b.note]},
   health:{file:'สุขภาพ', head:['รหัส','เบอร์ที่ขา','ประเภทสุขภาพ','รายการ','วันที่','นัดครั้งต่อไป','ทำตามนัดแล้ว','ค่าใช้จ่าย','หมายเหตุ'], key:'ประเภทสุขภาพ', row:h => [h.id,tagOf(h.cowId),HTYPE[h.type],h.title,h.date,h.next,h.nextDone ? 'ใช่' : '',h.cost||'',h.note]},
   fin:{file:'รายรับรายจ่าย', head:['รหัส','ประเภทบัญชี','หมวด','จำนวนเงิน','วันที่','รายละเอียด','รหัสสุขภาพ','รหัสงานหญ้า'], key:'จำนวนเงิน', row:f => [f.id,FTYPE[f.type],f.cat,f.amount,f.date,f.note,f.healthId,f.grassId||'']},
@@ -1208,10 +1240,10 @@ function importCSV(textIn){
       if (kind === 'cows') {
         const tag = r['เบอร์ที่ขา'], same = byTag(tag), old = db.cows.find(c => rid && c.id === rid) || same;
         if (!tag || (same && same !== old)) { skip++; return; }
-        const base = old || {tag:'', name:'', sex:'f', birth:'', status:'open', group:'', breed:'', dam:'', note:'', lastCalved:''}, rec = {...base, tag};
+        const base = old || {tag:'', name:'', sex:'f', birth:'', status:'open', group:'', breed:'', dam:'', sire:'', note:'', lastCalved:''}, rec = {...base, tag};
         if (!old && rid) rec.id = rid;
         if (has(r,'ชื่อ')) rec.name = r['ชื่อ']; if (has(r,'เพศ')) rec.sex = inv(SEX,r['เพศ']) || base.sex; if (has(r,'วันเกิด')) rec.birth = anyDate(r['วันเกิด']);
-        if (has(r,'กลุ่ม')) rec.group = inv(GROUP,r['กลุ่ม']) || ''; if (has(r,'สายพันธุ์')) rec.breed = r['สายพันธุ์']; if (has(r,'หมายเหตุ')) rec.note = r['หมายเหตุ'];
+        if (has(r,'กลุ่ม')) rec.group = inv(GROUP,r['กลุ่ม']) || ''; if (has(r,'สายพันธุ์')) rec.breed = r['สายพันธุ์']; if (has(r,'หมายเหตุ')) rec.note = r['หมายเหตุ']; if (has(r,'พ่อ')) rec.sire = r['พ่อ'].slice(0, 60);
         if (has(r,'วันคลอดล่าสุด (กรอกเอง)')) rec.lastCalved = anyDate(r['วันคลอดล่าสุด (กรอกเอง)']);
         if (old && rec.sex === 'm' && db.breed.some(b => b.cowId === old.id)) rec.sex = 'f';
         const c = put(db.cows, old, rec), st = inv(STATUS, r['สถานะ'] === 'ว่าง' ? 'ท้องว่าง' : r['สถานะ']);
@@ -1755,7 +1787,7 @@ const ACT = {
   pick:(d, el) => { const p = el.closest('[data-picker]'); p.innerHTML = pickerInner(d.id, p.dataset.female, p.dataset.all); p.closest('.bad')?.classList.remove('bad'); $('.err', p.parentElement).hidden = true; dirty = true; breedFormSync(); },
   unpick:(d, el) => { const p = el.closest('[data-picker]'); p.innerHTML = pickerInner('', p.dataset.female, p.dataset.all); $('[data-pickq]', p).focus(); breedFormSync(); },
   hname:d => { const i = $('#f-title'); i.value = d.id; i.dispatchEvent(new Event('input', {bubbles:true})); },
-  nextin:d => { const f = $('form[data-form=health]'); f.next.value = addDays(isDate(f.date.value) ? f.date.value : today(), +d.id); f.next.dispatchEvent(new Event('input', {bubbles:true})); },
+  nextin:d => { const f = $('form[data-form=health]'); setDateField(f.next, addDays(isDate(f.date.value) ? f.date.value : today(), +d.id)); },
   setres:d => { const b = db.breed.find(x => x.id === d.id); if (commit(() => putBreed({...b, result:d.r}), {preg:'บันทึกแล้วว่าท้อง กำหนดคลอด '+thDate(due(b)), empty:'บันทึกแล้วว่าไม่ท้อง สถานะกลับเป็นท้องว่าง', lost:'บันทึกว่าแท้งแล้ว'}[d.r], true)) closeSheet(); },
   delcow:d => { const c = cowOf(d.id), nb = db.breed.filter(b => b.cowId === d.id).length, nh = db.health.filter(h => h.cowId === d.id).length;
     ask(`ลบวัวเบอร์ ${esc(c.tag)}?`, `ประวัติผสมพันธุ์ ${nb} รายการและสุขภาพ ${nh} รายการของวัวตัวนี้จะถูกลบด้วย ส่วนรายการบัญชียังอยู่`, 'ลบวัว', () => { location.replace('#/cows');
@@ -1795,6 +1827,7 @@ document.addEventListener('input', e => {
   if (t.id === 'homeq') { $('#homelist').innerHTML = homeList(t.value); return; }
   if (t.matches('[data-pickq]')) { const p = t.closest('[data-picker]'); $('[data-pickr]', p).innerHTML = pickerList(t.value, p.dataset.female, p.dataset.all); return; }
   if (dlg.contains(t)) dirty = true;
+  if (t.matches('[data-dsel]')) dateSel(t);
   if (t.matches('[data-date]')) t.parentElement.querySelector('[data-th]').textContent = t.value ? 'ตรงกับ ' + thDate(t.value) : 'ยังไม่ได้เลือกวันที่';
   const f = t.form?.dataset.form;
   if (f === 'cow') cowFormSync(); if (f === 'breed') breedFormSync(); if (f === 'health' && t.name === 'type') healthNames(); if (f === 'fin' && t.name === 'type') finCats(); if (f === 'plot' && t.name === 'type') plotType(t);
