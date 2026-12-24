@@ -1089,6 +1089,18 @@ const SUBMIT = {
     if (!ok) return false;
     doChangePw(f, cur, nw); return false;
   },
+  forgot(f, v){
+    const email = v.email.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(f, 'email', 'ใส่อีเมลให้ถูกต้อง');
+    doForgot(f, email); return false;
+  },
+  newpw(f){
+    const nw = f.pw1.value; let ok = true;
+    if (nw.length < 8) ok = fail(f, 'pw1', 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
+    if (f.pw2.value !== nw) ok = fail(f, 'pw2', 'รหัสผ่านใหม่ซ้ำกันไม่ตรงกัน');
+    if (!ok) return false;
+    doNewPw(f, nw); return false;
+  },
   member(f, v){
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail(f, 'email', 'ใส่อีเมลให้ถูกต้อง');
     addMember(f, v.email.toLowerCase(), v.role === 'viewer' ? 'viewer' : 'editor'); return false;
@@ -1656,7 +1668,8 @@ function syncInfo(){
 function syncCard(){
   if (!sess) return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4">${SY.farm ? `<p class="mb-3"><span class="sy sy-bad">ยังไม่ได้เข้าสู่ระบบ ไม่ซิงก์</span></p>` : ''}<p class="text-soft">เข้าสู่ระบบเพื่อใช้ข้อมูลชุดเดียวกันบนมือถือและคอม ถ้าไม่เข้าสู่ระบบก็ใช้ต่อได้ ข้อมูลจะอยู่ในเครื่องนี้อย่างเดียว</p>
     <form id="authform" data-form="login" novalidate>${text('email','อีเมล','',{type:'email',attr:'inputmode="email" autocomplete="email" maxlength="80"'})}${text('password','รหัสผ่าน','',{type:'password',attr:'autocomplete="current-password" maxlength="72"',hint:'อย่างน้อย 8 ตัวอักษร'})}
-    <div class="grid gap-3 mt-5"><button class="btn b-main">เข้าสู่ระบบ</button><button type="button" class="btn b-line" data-act="signup">สมัครบัญชีใหม่</button></div></form>
+    <div class="grid gap-3 mt-5"><button class="btn b-main">เข้าสู่ระบบ</button><button type="button" class="btn b-line" data-act="signup">สมัครบัญชีใหม่</button></div>
+    <button type="button" class="btn w-full mt-1 text-pine" style="font-weight:600" data-act="forgot">ลืมรหัสผ่าน?</button></form>
     <p class="text-sm text-soft mt-3">เมื่อเข้าสู่ระบบ ข้อมูลฟาร์มและรูปจะถูกเก็บบนเซิร์ฟเวอร์ของ Supabase ด้วย เฉพาะบัญชีของคุณเท่านั้นที่เปิดดูได้</p></div></section>`;
   return `<section>${h2('ซิงก์ข้อมูลระหว่างเครื่อง')}<div class="bg-white rounded-2xl p-4"><p class="font-semibold break-words">${esc(sess.user.email)}</p>${SY.role && ROLE[SY.role] ? `<p class="text-sm text-soft mt-1">สิทธิ์ของคุณในฟาร์ม: <b class="text-ink">${ROLE[SY.role]}</b></p>` : ''}<div id="syncinfo" class="mt-2">${syncInfo()}</div>
     <div class="grid grid-cols-2 gap-2 mt-4"><button class="btn b-main" data-act="syncnow">ซิงก์ตอนนี้</button><button class="btn b-line" data-act="signout">ออกจากระบบ</button></div>
@@ -1681,6 +1694,55 @@ async function doChangePw(f, cur, nw){
     closeSheet(); toast('เปลี่ยนรหัสผ่านแล้ว ครั้งหน้าเข้าสู่ระบบด้วยรหัสใหม่');
   } catch (e) { fail(f, 'pw1', authMsg(e)); }
   finally { btns.forEach(b => { b.disabled = false; }); }
+}
+
+/* ---------- ลืมรหัสผ่านทางอีเมล ---------- */
+let RECOV = null, recovBad = false;       // RECOV = โทเคนจากลิงก์ในอีเมล (เก็บในหน่วยความจำเท่านั้น ไม่เก็บลงเครื่อง)
+function takeRecovery(){
+  const h = location.hash || '';
+  if (!/^#(access_token|error)=/.test(h) && !/[#&](type=recovery|error_code=)/.test(h)) return;
+  const p = new URLSearchParams(h.replace(/^#/, ''));
+  if (p.get('type') === 'recovery' && p.get('access_token')) RECOV = {token:p.get('access_token'), refresh:p.get('refresh_token') || '', ttl:+p.get('expires_in') || 3600};
+  else if (p.get('error') || p.get('error_code')) recovBad = true;
+  else return;
+  history.replaceState(null, '', location.pathname + location.search + '#/');      // ลบโทเคนออกจากแถบที่อยู่ทันที
+}
+const jwtEmail = t => { try { return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).email || ''; } catch { return ''; } };
+function forgotSheet(email){
+  openSheet('ลืมรหัสผ่าน', `<form data-form="forgot" novalidate><p class="text-soft">ใส่อีเมลที่ใช้เข้าสู่ระบบ แล้วเราจะส่งลิงก์ไปให้ตั้งรหัสผ่านใหม่</p>${text('email','อีเมล',email || '',{type:'email',attr:'inputmode="email" autocomplete="email" maxlength="80"'})}
+    <div class="flex gap-3 mt-6"><button type="button" class="btn b-line flex-1" data-act="close">ยกเลิก</button><button class="btn b-main flex-1">ส่งลิงก์ตั้งรหัสใหม่</button></div></form>`);
+}
+async function doForgot(f, email){
+  const btns = [...f.querySelectorAll('button')]; btns.forEach(b => b.disabled = true);
+  try {
+    await authCall('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), {email});
+    f.innerHTML = `<div class="mt-2" style="background:#E5F0E4;border-radius:1rem;padding:1rem;color:#1D4B36"><b class="block text-lg">ส่งแล้ว</b><p class="mt-1">ดูในกล่องจดหมายของ <b class="break-words">${esc(email)}</b> ถ้าไม่เห็น ลองดูในกล่องสแปม ลิงก์ใช้ได้ประมาณ 1 ชั่วโมง</p></div><button type="button" class="btn b-main w-full mt-5" data-act="close">ปิด</button>`;
+    return;
+  } catch (e) { fail(f, 'email', authMsg(e)); }
+  btns.forEach(b => { b.disabled = false; });
+}
+function newPwSheet(){
+  const em = jwtEmail(RECOV.token);
+  openSheet('ตั้งรหัสผ่านใหม่', `<form data-form="newpw" novalidate>${em ? `<p class="text-soft break-words">สำหรับ ${esc(em)}</p>` : ''}${pwField('pw1', 'รหัสผ่านใหม่', 'new-password', 'อย่างน้อย 8 ตัวอักษร')}${pwField('pw2', 'พิมพ์รหัสผ่านใหม่ซ้ำ', 'new-password')}
+    <button class="btn b-main w-full mt-6">บันทึกรหัสใหม่</button><p class="text-sm text-soft mt-3">บันทึกแล้วจะเข้าสู่ระบบให้เลย ไม่ต้องพิมพ์รหัสซ้ำ</p></form>`);
+}
+function badLinkSheet(){
+  RECOV = null;
+  openSheet('ลิงก์นี้ใช้ไม่ได้แล้ว', `<p class="text-soft">ลิงก์ตั้งรหัสผ่านหมดอายุหรือถูกใช้ไปแล้ว ขอลิงก์ใหม่ได้ทางอีเมล</p><button class="btn b-main w-full mt-6" data-act="forgot">ขอลิงก์ใหม่</button>`);
+}
+async function doNewPw(f, pw){
+  if (!RECOV) return;
+  const btns = [...f.querySelectorAll('button')]; btns.forEach(b => b.disabled = true);
+  try {
+    const u = await authCall('/auth/v1/user', {password:pw}, 'PUT', RECOV.token);
+    setSess({access_token:RECOV.token, refresh_token:RECOV.refresh, expires_in:RECOV.ttl, user:{id:u.id, email:u.email || jwtEmail(RECOV.token)}});
+    RECOV = null;
+    if (SY.uid && SY.uid !== sess.user.id) SY = {sh:{}, pend:{}};
+    jset(SYNC_KEY, SY); setSync('idle'); closeSheet(); render(); toast('ตั้งรหัสใหม่แล้ว เข้าสู่ระบบให้เรียบร้อย'); syncNow();
+  } catch (e) {
+    if (!isNet(e) && [401, 403].includes(e.status)) { closeSheet(() => badLinkSheet()); return; }
+    fail(f, 'pw1', authMsg(e));
+  } finally { btns.forEach(b => { b.disabled = false; }); }
 }
 
 /* ---------- สมาชิกฟาร์ม (เจ้าของเท่านั้น) ---------- */
@@ -1750,6 +1812,7 @@ const ACT = {
   syncpick:d => finishSetup(d.id),
   discard:() => ask('ทิ้งการแก้ไขในเครื่อง?', 'รายการที่แก้ไว้ในเครื่องนี้และส่งไม่ได้จะหายไป แล้วใช้ข้อมูลจากฟาร์มแทน แอปจะเก็บสำเนาข้อมูลเดิมของเครื่องนี้ไว้ให้ก่อน', 'ทิ้งและใช้ข้อมูลฟาร์ม', () => { choice = {fid:SY.farm, role:SY.role}; finishSetup('remote'); }),
   chpw:() => pwSheet(),
+  forgot:() => { const em = $('#authform')?.email.value; const go = () => forgotSheet(str(em)); dlg.open ? closeSheet(go) : go(); },
   showpw:(d, el) => { const i = $('input', el.parentElement), show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = show ? 'ซ่อน' : 'แสดง'; },
   memberadd:() => memberSheet(),
   memberhelp:() => memberHelp(),
@@ -1829,7 +1892,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
-  if (readOnly() && !['login', 'chpw'].includes(f.dataset.form)) { toast(roMsg()); return; }
+  if (readOnly() && !['login', 'chpw', 'forgot', 'newpw'].includes(f.dataset.form)) { toast(roMsg()); return; }
   f.querySelectorAll('.bad').forEach(x => x.classList.remove('bad')); f.querySelectorAll('.err').forEach(x => x.hidden = true);
   const v = {}; new FormData(f).forEach((x, k) => v[k] = str(x));
   const again = f.dataset.form === 'heat' && e.submitter?.name === 'again', cowId = again && db.breed.find(b => b.id === f.dataset.id)?.cowId;
@@ -1867,7 +1930,9 @@ addEventListener('storage', e => { if (e.key === KEY || e.key === null) { undoFn
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lastDay !== today()) { lastDay = today(); if (!dlg.open) render(); } });
 if (history.state?.sheet) history.replaceState(null, '');
 navigator.storage?.persist?.().catch(() => {});
+takeRecovery();
 render();
+if (RECOV) newPwSheet(); else if (recovBad) badLinkSheet();
 photoInit().catch(() => {}).finally(() => { track(); if (sess) setTimeout(syncNow, 500); });
 </script>
 </body>
