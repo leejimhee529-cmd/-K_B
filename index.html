@@ -28,15 +28,17 @@ body{overscroll-behavior-y:none}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0}
 
 /* ปลอกขา: ลายเซ็นของแอป ใช้แสดงเบอร์วัวทุกที่ */
-.band{display:inline-flex;align-items:center;justify-content:center;min-width:4.25rem;max-width:8rem;height:2.5rem;padding:0 .6rem 0 1.15rem;
-  font-family:Prompt,'Noto Sans Thai',Thonburi,sans-serif;font-weight:600;font-size:1.125rem;line-height:1;color:#2B2000;white-space:nowrap;overflow:hidden;
-  border-radius:.5rem/1.1rem;flex:none;
-  background:
-   radial-gradient(circle at .6rem 33%,#7a5700 0 2px,transparent 2.6px),
-   radial-gradient(circle at .6rem 67%,#7a5700 0 2px,transparent 2.6px),
-   linear-gradient(90deg,#E0A300 0,#FFC629 16%,#FFD75E 50%,#FFC629 84%,#E0A300 100%)}
-.band-lg{height:3.75rem;min-width:7rem;max-width:12rem;font-size:1.9rem;padding-left:1.6rem}
-.band-sm{height:1.75rem;min-width:3rem;font-size:.9rem;padding-left:1rem}
+.band{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:5.25rem;max-width:9.5rem;height:2.5rem;padding:0 .8rem;
+  font-family:Prompt,'Noto Sans Thai',Thonburi,sans-serif;font-weight:600;font-size:1.125rem;line-height:1;color:#fff;white-space:nowrap;overflow:hidden;
+  border-radius:.6rem;flex:none;background:#1D4B36}
+.band:after{content:"";position:absolute;right:.4rem;top:.4rem;width:.4rem;height:.4rem;border-radius:50%;background:#FFC629}
+.band.bt1{font-size:.95rem}.band.bt2{font-size:.8rem}
+.band-lg{height:3.75rem;min-width:7.5rem;max-width:12rem;font-size:1.9rem;padding:0 1.1rem;border-radius:.8rem}
+.band-lg:after{right:.55rem;top:.55rem;width:.55rem;height:.55rem}
+.band-lg.bt1{font-size:1.5rem}.band-lg.bt2{font-size:1.2rem}
+.band-sm{height:1.75rem;min-width:3.5rem;font-size:.9rem;padding:0 .6rem;border-radius:.45rem}
+.band-sm:after{right:.25rem;top:.25rem;width:.28rem;height:.28rem}
+.band-sm.bt1{font-size:.8rem}.band-sm.bt2{font-size:.7rem}
 
 .inp{width:100%;min-height:3rem;padding:.6rem .85rem;font-size:1rem;background:#fff;color:#16241B;border:1.5px solid #B9C6BB;border-radius:.75rem;appearance:none;-webkit-appearance:none}
 select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2356665B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .7rem center;padding-right:2.4rem}
@@ -338,7 +340,7 @@ function tasks(){
 }
 
 /* ================= ชิ้นส่วน UI ================= */
-const band = (c, size='') => `<span class="band num ${size}">${esc(c ? c.tag : '?')}</span>`;
+const band = (c, size='') => { const t = c ? c.tag : '?'; return `<span class="band num ${size}${t.length > 8 ? ' bt2' : t.length > 5 ? ' bt1' : ''}">${esc(t)}</span>`; };
 function statusPill(c){
   if (c.sex === 'm') return '';
   const o = openOf(c.id);
@@ -440,7 +442,7 @@ function searchCows(q){
 const suggest = () => `<div class="sugg chips mt-2" role="group" aria-label="คำที่ค้นได้">${SUGG.map(w => `<button type="button" class="chip" data-act="sugg" data-id="${w}">${w}</button>`).join('')}</div>`;
 
 /* เส้นทางตั้งท้อง: ผสม > ตรวจท้อง > คลอด */
-function track(b){
+function breedTrack(b){
   const day = diff(today(), b.date), pct = Math.min(100, Math.max(0, day/GESTATION*100)), near = isNear(b), cp = db.set.check/GESTATION*100, wait = b.result === 'wait' && !near;
   return `<div class="mt-3"><div class="relative h-3 rounded-full bg-[#DFE7DD]"><div class="absolute inset-y-0 left-0 rounded-full ${near ? 'bg-clay' : 'bg-pine'}" style="width:max(.75rem,${pct}%)"></div><span class="absolute top-1/2 w-1 h-5 -translate-y-1/2 rounded bg-ink ring-2 ring-white" style="left:${cp}%"></span>${wait ? [1,2,3].map(k => `<span class="absolute top-1/2 w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-band ring-2 ring-white" style="left:${HEAT*k/GESTATION*100}%"></span>`).join('') : ''}</div>
   <div class="relative flex justify-between text-sm text-soft mt-2 leading-snug"><span>ผสม<br><b class="text-ink font-semibold">${thDate(b.date)}</b></span><span class="text-center">ตรวจท้อง<br><b class="text-ink font-semibold">${thDate(checkDay(b))}</b></span><span class="text-right">กำหนดคลอด<br><b class="${near ? 'text-clay-dark' : 'text-ink'} font-semibold">${thDate(due(b))}</b></span></div>${wait ? heatRounds(b.date) : ''}</div>`;
@@ -457,7 +459,7 @@ function breedCard(b, showCow=true){
     <div class="flex items-center gap-3">${showCow ? `<a href="#/cow/${esc(b.cowId)}" class="flex items-center gap-3 flex-1 min-w-0">${band(c)}<span class="min-w-0"><b class="block truncate font-semibold">${esc(c.name || 'ไม่มีชื่อ')}</b>` : `<div class="flex-1 min-w-0"><span>`}
       <span class="block text-sm text-soft truncate">${METHOD[b.method]}${b.sire ? ' · '+esc(b.sire) : ''}</span></span>${showCow ? '</a>' : '</div>'}
       <span class="pill ${pillc}">${RESULT[b.result]}</span></div>
-    ${open ? `<p class="mt-4 flex items-baseline gap-2"><span class="font-head font-medium text-2xl num ${isNear(b) ? 'text-clay-dark' : ''}">${left > 0 ? `อีก ${left} วันคลอด` : left === 0 ? 'ครบกำหนดคลอดวันนี้' : `เลยกำหนด ${-left} วัน`}</span><span class="text-sm text-soft num">วันที่ ${day}/${GESTATION}</span></p>${track(b)}`
+    ${open ? `<p class="mt-4 flex items-baseline gap-2"><span class="font-head font-medium text-2xl num ${isNear(b) ? 'text-clay-dark' : ''}">${left > 0 ? `อีก ${left} วันคลอด` : left === 0 ? 'ครบกำหนดคลอดวันนี้' : `เลยกำหนด ${-left} วัน`}</span><span class="text-sm text-soft num">วันที่ ${day}/${GESTATION}</span></p>${breedTrack(b)}`
       : `<p class="mt-3 text-soft">ผสม ${thDate(b.date)}${b.result === 'calved' ? ` · คลอด ${thDate(b.endDate)}` : b.result === 'heat' ? ` · กลับสัด ${thDate(b.heat)}` : ''}</p>${heatOf(c) === b && nextHeat(b.heat, 6) ? `<p class="mt-1 font-semibold">คาดว่าเป็นสัดรอบถัดไป ${thDate(nextHeat(b.heat, 6).date)}</p>` : ''}`}
     ${b.note ? `<p class="mt-3 text-soft break-words">${esc(b.note)}</p>` : ''}
     ${b.result === 'wait' && !isNear(b) ? `<button class="btn b-main w-full mt-4 -mb-2" data-act="check" data-id="${esc(b.id)}">บันทึกผลตรวจท้อง</button>` : ''}
