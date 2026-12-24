@@ -807,10 +807,10 @@ function pageHome(){
     <div class="relative px-4 pt-5 flex justify-between items-start gap-3"><div class="min-w-0"><p>${k.hi}</p><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(db.farm)}</h1>${syncChip()}</div>
       <a href="#/data" aria-label="ตั้งค่าและสำรองข้อมูล" class="w-12 h-12 rounded-full bg-white text-ink flex items-center justify-center flex-none">${ic('gear')}</a></div>
     <div class="relative px-4 mt-5"><p class="font-semibold">วัวทั้งหมด</p><p class="flex items-baseline gap-2"><span class="font-head font-medium text-[4.5rem] leading-none num">${n}</span><span class="text-xl font-semibold">ตัว</span></p></div></section>
-  <div class="px-4 -mt-12 relative">
-    <div class="grid grid-cols-2 gap-2.5">${tile('แม่พันธุ์', g.dam, '#/cows?dam')}${tile('วัวรุ่น', g.young, '#/cows?young')}${tile('ลูกวัว', g.calf, '#/cows?calf')}${tile('ตัวผู้โต', g.bull, '#/cows?bull')}</div>
+  <div class="px-4 relative bg-paper" style="margin-top:-2.25rem;padding-top:.875rem;border-radius:1.4rem 1.4rem 0 0">
+    ${n ? `${searchBar('homeq')}<div id="homelist" class="mt-2"></div>` : ''}
+    <div class="grid grid-cols-2 gap-2.5" style="margin-top:1rem">${tile('แม่พันธุ์', g.dam, '#/cows?dam')}${tile('วัวรุ่น', g.young, '#/cows?young')}${tile('ลูกวัว', g.calf, '#/cows?calf')}${tile('ตัวผู้โต', g.bull, '#/cows?bull')}</div>
     ${nearStrip(near)}
-    ${n ? `<div class="sq mt-4"><div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-soft">${ic('search')}</span><input id="homeq" class="inp !pl-12 !min-h-[3.5rem] !text-lg" type="search" placeholder="เบอร์ที่ขา ชื่อ หรือสถานะ" aria-label="ค้นหาวัวจากเบอร์ที่ขา ชื่อ หรือสถานะ" autocomplete="off"></div>${suggest()}</div><div id="homelist" class="mt-2"></div>` : ''}
     ${storageBroken ? `<p class="mt-4 bg-clay-light text-clay-dark rounded-2xl p-4 font-semibold">เบราว์เซอร์นี้ไม่ยอมให้เก็บข้อมูล ข้อมูลจะหายเมื่อปิดหน้า ลองปิดโหมดไม่ระบุตัวตนหรือเปลี่ยนเบราว์เซอร์</p>` : ''}
     ${db.sample ? `<div class="mt-4 bg-[#FFF0C2] rounded-2xl p-4 flex items-center gap-3"><p class="flex-1">นี่คือข้อมูลตัวอย่าง</p><button class="btn b-line" data-act="clear">ล้างแล้วเริ่มจริง</button></div>` : ''}
     ${!n ? `<div class="mt-6">${empty('cow','เริ่มจากวัวตัวแรก','ใส่เบอร์ที่ขาแล้วบันทึกได้เลย ข้อมูลอื่นเติมทีหลังได้',`<button class="btn b-main w-full" data-act="cow">${ic('plus','w-5 h-5')}เพิ่มวัว</button>${db.breed.length+db.health.length+db.fin.length ? '' : `<button class="btn b-soft w-full mt-2" data-act="sample">ลองดูข้อมูลตัวอย่าง</button>`}`)}</div>` : `
@@ -836,6 +836,8 @@ function cowRow(c){
   const o = openOf(c.id), ci = groupOf(c) === 'dam' ? calvInfo(c) : null;
   return `<a href="#/cow/${esc(c.id)}" class="block p-3 min-h-[4.5rem]"><span class="flex flex-wrap items-center" style="gap:.5rem .75rem">${thumb(c)}${band(c)}<span class="rowmid"><b class="block truncate font-semibold">${esc(c.name || 'ไม่มีชื่อ')}</b><span class="block text-sm text-soft">${GROUP[groupOf(c)]} · ${ageText(c.birth)}</span></span><span class="rowend">${statusPill(c) ||`<span class="pill p-open">เพศผู้</span>`}${o ? `<span class="block text-sm text-soft mt-1 num">คลอด ${thDate(due(o))}</span>` : ''}</span></span>${ci ? `<span class="block text-sm text-soft mt-2 num">${ci.date ? `คลอดล่าสุด ${thDate(ci.date)} (${agoText(ci.date)})` : 'ยังไม่มีบันทึกคลอด'}</span>` : ''}</a>`;
 }
+/* แถบค้นหาใหญ่ มีปุ่มค้นหา ใช้ที่หน้าหลักและทะเบียนวัว */
+const searchBar = (id, val = '') => `<div class="sq"><div class="flex gap-2"><input id="${id}" class="inp flex-1 min-w-0 !min-h-[3.5rem] !text-lg" type="search" value="${esc(val)}" placeholder="พิมพ์เบอร์ที่ขา หรือชื่อวัว" aria-label="ค้นหาวัวจากเบอร์ที่ขา ชื่อ หรือสถานะ" autocomplete="off" enterkeyhint="search"><button type="button" class="btn b-main flex-none" style="min-height:3.5rem;padding:0 1.15rem;font-size:1.125rem" data-act="searchgo">ค้นหา</button></div>${suggest()}</div>`;
 /* ผลค้นหาที่หน้าหลัก */
 function homeList(q){
   if (!str(q)) return '';
@@ -844,7 +846,7 @@ function homeList(q){
   return listBox(list.slice(0,5).map(cowRow).join('')) + (list.length > 5 ? `<button class="btn b-soft w-full mt-2" data-act="seeall">ดูทั้งหมด ${list.length} ตัว</button>` : '');
 }
 function pageCows(){
-  return h1('ทะเบียนวัว') + `<div class="px-4"><div class="sq"><div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-soft">${ic('search')}</span><input id="cowq" class="inp !pl-12 !min-h-[3.5rem] !text-lg" type="search" value="${esc(cowQ)}" placeholder="เบอร์ที่ขา ชื่อ หรือสถานะ" aria-label="ค้นหาเบอร์ที่ขา ชื่อ หรือสถานะ" autocomplete="off"></div>${suggest()}</div>
+  return h1('ทะเบียนวัว') + `<div class="px-4">${searchBar('cowq', cowQ)}
   <div class="chips mt-3 mb-4">${Object.entries(COWF).map(([k,v]) => `<button class="chip" data-act="cowf" data-id="${k}" aria-pressed="${k===cowF}">${v[0]}</button>`).join('')}</div><div id="cowlist">${cowList()}</div></div>`;
 }
 function pageCow(id){
@@ -1759,6 +1761,11 @@ const ACT = {
   task:d => ['cut','water','fert'].includes(d.kind) ? (location.hash = '#/plot/' + encodeURIComponent(d.id)) : d.kind === 'calve' ? calveForm(d.id) : d.kind === 'health' ? healthForm('', '', d.id) : d.kind === 'heat' ? heatForm(d.id) : d.kind === 'estrus' ? breedForm('', d.id) : checkSheet(d.id),
   cowf:d => { cowF = d.id; render(); }, brf:d => { brF = d.id; render(); }, hef:d => { heF = d.id; render(); }, ym:d => { ym = d.id; render(); },
   seeall:() => { cowQ = $('#homeq').value; cowF = 'all'; location.hash = '#/cows'; },
+  searchgo:() => {
+    const h = $('#homeq'), c = $('#cowq');
+    if (h) { cowQ = h.value; cowF = 'all'; location.hash = '#/cows'; return; }
+    if (c) { c.blur(); const l = $('#cowlist'); if (l) l.scrollIntoView({behavior:'smooth', block:'start'}); }
+  },
   resetcows:() => { cowF = 'all'; cowQ = ''; render(); },
   sugg:(d, el) => {
     const i = $('input', el.closest('.sq')), t = i.value.split(/\s+/).filter(Boolean), last = t[t.length - 1];
@@ -1822,6 +1829,9 @@ document.addEventListener('submit', e => {
   const v = {}; new FormData(f).forEach((x, k) => v[k] = str(x));
   const again = f.dataset.form === 'heat' && e.submitter?.name === 'again', cowId = again && db.breed.find(b => b.id === f.dataset.id)?.cowId;
   if (SUBMIT[f.dataset.form](f, v, f.dataset.id)) again ? breedForm('', cowId) : closeSheet();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.target.id === 'homeq' || e.target.id === 'cowq')) { e.preventDefault(); ACT.searchgo(); }
 });
 document.addEventListener('input', e => {
   const t = e.target;
