@@ -805,7 +805,7 @@ function pageHome(){
   const ym = today().slice(0,7), m = monthSum(ym);
   return `<section class="relative h-[340px] overflow-hidden" style="color:${k.ink}">${scene(k)}
     <div class="relative px-4 pt-5 flex justify-between items-start gap-3"><div class="min-w-0"><p>${k.hi}</p><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(db.farm)}</h1>${syncChip()}</div>
-      <a href="#/data" aria-label="ตั้งค่าและสำรองข้อมูล" class="w-12 h-12 rounded-full bg-white text-ink flex items-center justify-center flex-none">${ic('gear')}</a></div>
+      <a href="#/data" ${sess ? 'aria-label="ตั้งค่าและสำรองข้อมูล"' : ''} class="rounded-full bg-white text-ink flex items-center justify-center flex-none font-semibold" style="height:3rem;padding:0 1.1rem;font-size:1.0625rem;white-space:nowrap">${sess ? 'ตั้งค่า' : 'เข้าสู่ระบบ'}</a></div>
     <div class="relative px-4 mt-5"><p class="font-semibold">วัวทั้งหมด</p><p class="flex items-baseline gap-2"><span class="font-head font-medium text-[4.5rem] leading-none num">${n}</span><span class="text-xl font-semibold">ตัว</span></p></div></section>
   <div class="px-4 relative bg-paper" style="margin-top:-2.25rem;padding-top:.875rem;border-radius:1.4rem 1.4rem 0 0">
     ${n ? `${searchBar('homeq')}<div id="homelist" class="mt-2"></div>` : ''}
