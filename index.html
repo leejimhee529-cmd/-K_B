@@ -92,6 +92,10 @@ details[open] summary .chev{transform:rotate(90deg)}
 /* รูปวัว: สัดส่วน 3:2 แสดงเต็มรูป ไม่ตัดขอบ */
 .ph{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:3/2;width:100%;background:#E3EAE1;border-radius:1rem;overflow:hidden;color:#56665B;padding:0;border:0}
 .ph img{width:100%;height:100%;object-fit:contain;display:block}
+.ph-hero{aspect-ratio:auto;height:13.25rem}
+.more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.375rem;min-height:3rem;font-weight:600;color:#1D4B36}
+.more>summary::-webkit-details-marker{display:none}
+.more[open]>summary .chev{transform:rotate(180deg)}
 .ph-sm{width:3.75rem;flex:none;border-radius:.6rem}
 .ph-add{flex-direction:column;gap:.25rem;aspect-ratio:auto;min-height:7rem;border:2px dashed #9FB0A3;background:#F7F9F5;text-align:center;font-weight:600;padding:.75rem;color:#43534A}
 .ph-add small{display:block;font-weight:400;font-size:.875rem;color:#56665B}
@@ -453,9 +457,33 @@ function heatRounds(base){
   return `<div class="mt-4 bg-[#FFF6DA] rounded-xl p-3"><p class="flex items-center gap-2 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-band"></span>รอบกลับสัด <span class="font-normal text-sm text-soft">ทุก ${HEAT} วัน</span></p>
   <div class="grid grid-cols-3 gap-2 mt-2">${[1,2,3].map(k => { const d = addDays(base, HEAT*k), on = n?.k === k, past = until(d) < -3; return `<div class="rounded-lg px-2 py-1.5 text-sm leading-snug ${on ? 'bg-band' : 'bg-white'}"><span class="${on ? '' : 'text-soft'}">รอบ ${k}</span><b class="block font-semibold num whitespace-nowrap">${thDate(d).replace(/ \d+$/, '')}</b><span class="${on ? '' : 'text-soft'}">${past ? 'ผ่านแล้ว' : rel(d)}</span></div>`; }).join('')}</div></div>`;
 }
+/* ขั้นต่อไปของรอบผสมที่ยังเปิดอยู่ เป็นประโยคเดียวให้ผู้ใช้รู้ว่าต้องทำอะไร */
+function nextStep(b){
+  const left = until(due(b)), ck = checkDay(b), toCk = until(ck);
+  if (left < 0) return {t:`เลยกำหนดคลอด ${-left} วัน ${overMsg(-left)}`, hot:true};
+  if (left === 0) return {t:'ครบกำหนดคลอดวันนี้ เฝ้าดูอาการ', hot:true};
+  if (isNear(b)) return {t:`ใกล้คลอด อีก ${left} วัน เตรียมคอกคลอด`, hot:true};
+  if (b.result === 'wait') return toCk > 0 ? {t:`ตรวจท้องได้ในอีก ${toCk} วัน (${thDate(ck)})`} : toCk === 0 ? {t:'ถึงเวลาตรวจท้องแล้ว ครบกำหนดวันนี้', hot:true} : {t:`ถึงเวลาตรวจท้องแล้ว ครบกำหนด ${thDate(ck)} เลยมา ${-toCk} วัน`, hot:true};
+  return {t:`ท้องแล้ว รอวันคลอด ${thDate(due(b))}`};
+}
 function breedCard(b, showCow=true){
   const c = cowOf(b.cowId), open = isOpen(b), left = until(due(b)), day = diff(today(), b.date);
   const pillc = {wait:'p-bred', preg:'p-preg', empty:'p-open', heat:'p-bred', calved:'p-preg', lost:'p-near'}[b.result];
+  if (open) {
+    const ns = nextStep(b), pct = Math.min(100, Math.max(0, day / GESTATION * 100)), chk = b.result === 'wait' && !isNear(b), id = esc(b.id);
+    return `<article class="bg-white rounded-2xl p-4">
+    ${showCow ? `<a href="#/cow/${esc(b.cowId)}" class="flex items-center gap-3 mb-3">${band(c)}<b class="flex-1 min-w-0 truncate font-semibold">${esc(c.name || 'ไม่มีชื่อ')}</b></a>` : ''}
+    <div class="flex items-center justify-between gap-3"><b class="font-semibold">วันที่ผสม ${thDate(b.date)}</b><span class="pill ${pillc}">${RESULT[b.result]}</span></div>
+    <p class="mt-3 font-head font-medium text-3xl num ${isNear(b) ? 'text-clay-dark' : ''}">${left > 0 ? `อีก ${left} วันคลอด` : left === 0 ? 'ครบกำหนดคลอดวันนี้' : `เลยกำหนด ${-left} วัน`}</p>
+    <p class="text-soft num">กำหนดคลอด ${thDate(due(b))}${b.sire ? ` · พ่อ ${esc(b.sire)}` : ''}</p>
+    <div class="h-2 rounded-full bg-[#DFE7DD] mt-3"><div class="h-2 rounded-full ${isNear(b) ? 'bg-clay' : 'bg-pine'}" style="width:max(.5rem,${pct}%)"></div></div>
+    <p class="mt-3 rounded-xl p-3 font-semibold" style="background:${ns.hot ? '#FBE9DF;color:#8A3414' : '#FFF6DA'}">${ns.t}</p>
+    ${chk ? heatRounds(b.date) : ''}
+    ${b.note ? `<p class="mt-3 text-soft break-words">${esc(b.note)}</p>` : ''}
+    ${chk ? `<button class="btn b-main w-full mt-4" data-act="check" data-id="${id}">บันทึกผลตรวจท้อง</button>` : `<button class="btn b-main w-full mt-4" data-act="calve" data-id="${id}">บันทึกการคลอด</button>`}
+    <details class="more mt-1"><summary>เพิ่มเติม<span class="chev" aria-hidden="true">▾</span></summary><div class="grid gap-2 pb-1">${chk ? `<button class="btn b-soft" data-act="heat" data-id="${id}">${ic('heart','w-5 h-5')}กลับสัด</button>` : ''}<button class="btn b-line" data-act="breed" data-id="${id}">${ic('edit','w-5 h-5')}แก้ไข</button>${calEvents(b).length ? `<button class="btn b-line" data-act="cal" data-id="${id}">${ic('cal','w-5 h-5')}ให้มือถือเตือน</button>` : ''}</div></details>
+  </article>`;
+  }
   return `<article class="bg-white rounded-2xl p-4">
     <div class="flex items-center gap-3">${showCow ? `<a href="#/cow/${esc(b.cowId)}" class="flex items-center gap-3 flex-1 min-w-0">${band(c)}<span class="min-w-0"><b class="block truncate font-semibold">${esc(c.name || 'ไม่มีชื่อ')}</b>` : `<div class="flex-1 min-w-0"><span>`}
       <span class="block text-sm text-soft truncate">${METHOD[b.method]}${b.sire ? ' · '+esc(b.sire) : ''}</span></span>${showCow ? '</a>' : '</div>'}
@@ -573,7 +601,7 @@ function photoBox(){
 }
 function photoHero(c){
   return PURL[c.id]
-    ? `<button type="button" class="ph" data-act="photomenu" data-id="${esc(c.id)}" aria-label="เปลี่ยนหรือลบรูปวัว"><img src="${esc(PURL[c.id])}" alt="รูปวัวเบอร์ ${esc(c.tag)}"><span class="ph-chip">${ic('camera','w-5 h-5')}เปลี่ยนรูป</span></button>`
+    ? `<button type="button" class="ph ph-hero" data-act="photomenu" data-id="${esc(c.id)}" aria-label="เปลี่ยนหรือลบรูปวัว"><img src="${esc(PURL[c.id])}" alt="รูปวัวเบอร์ ${esc(c.tag)}"><span class="ph-chip">${ic('camera','w-5 h-5')}เปลี่ยนรูป</span></button>`
     : `<button type="button" class="ph ph-add ph-slim" data-act="photopick" data-id="${esc(c.id)}">${ic('camera','w-6 h-6')}<span><b class="block">ใส่รูปวัว</b><small>ถ่ายด้านข้าง ถือมือถือแนวนอน ให้เห็นทั้งตัว</small></span></button>`;
 }
 function photoSheet(id){
@@ -854,25 +882,33 @@ function pageCow(id){
   const c = cowOf(id);
   const back = `<div class="px-2 pt-3"><button data-act="back" class="btn !px-2 text-pine">${ic('left')}ย้อนกลับ</button></div>`;
   if (!c) return back + `<div class="px-4 mt-4">${empty('cow','ไม่พบวัวตัวนี้','อาจถูกลบไปแล้ว','<a class="btn b-main" href="#/cows">ไปที่ทะเบียนวัว</a>')}</div>`;
-  const br = db.breed.filter(b => b.cowId === id).sort((a,b) => b.date.localeCompare(a.date)), op = br.find(isOpen), past = br.filter(b => !isOpen(b));
+  const op = db.breed.filter(b => b.cowId === id).sort((a,b) => b.date.localeCompare(a.date)).find(isOpen), fem = c.sex === 'f';
+  const grp = groupOf(c);
+  const ageBar = `<section style="margin:.75rem 1rem 0;background:#fff;border-radius:1rem;padding:.75rem 1rem"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.125rem .75rem"><b class="font-head font-medium text-2xl text-pine" style="white-space:nowrap">${c.birth ? 'อายุ ' + ageText(c.birth) : 'ยังไม่ใส่วันเกิด'}</b>${c.birth ? `<span class="text-soft num" style="white-space:nowrap">เกิด ${thDate(c.birth)}</span>` : `<button class="btn !px-2 text-pine" data-act="cow" data-id="${esc(id)}">ใส่วันเกิด</button>`}</div></section>`;
+  const top = `<header style="position:sticky;top:0;z-index:20;background:#1D4B36;color:#fff;padding:.625rem 1rem .625rem .5rem;display:flex;align-items:center;gap:.5rem"><button data-act="back" aria-label="ย้อนกลับ" class="btn !px-2 flex-none" style="color:#fff">${ic('left','w-7 h-7')}</button><div class="min-w-0 flex-1"><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(c.name || 'ไม่มีชื่อ')}</h1><p style="font-size:.9375rem;opacity:.85">${SEX[c.sex]} · ${GROUP[grp]}</p></div>${band(c,'band-w')}</header>`;
+  const allRow = `<button class="btn b-line w-full" data-act="cowall" data-id="${esc(id)}">ดูข้อมูลและประวัติทั้งหมด ${ic('right','w-5 h-5')}</button>`;
+  return top + `<div class="px-4 pt-3">${photoHero(c)}</div>${ageBar}
+  <div class="px-4 mt-5 grid gap-4">
+    ${op ? breedCard(op,false) : fem && c.status !== 'open' ? `<p class="bg-[#E1EDF5] rounded-2xl p-4">สถานะ “${STATUS[c.status]}” แต่ยังไม่มีวันที่ผสม กดบันทึกผสมเพื่อให้คำนวณวันคลอด</p>` : ''}
+    ${allRow}
+  </div>`;
+}
+/* หน้าต่างรวม: ข้อมูลประจำตัว สุขภาพ ผสมพันธุ์ ลูก และปุ่มลบ */
+function cowAll(id){
+  const c = cowOf(id); if (!c) return;
+  const br = db.breed.filter(b => b.cowId === id).sort((a,b) => b.date.localeCompare(a.date)), past = br.filter(b => !isOpen(b));
   const he = db.health.filter(h => h.cowId === id || (h.cowId === 'all' && (!c.birth || h.date >= c.birth))).sort((a,b) => b.date.localeCompare(a.date));
   const kids = db.cows.filter(x => x.dam && x.dam === id).sort(tagSort), dam = cowOf(c.dam), fem = c.sex === 'f';
   const row = (a, b) => `<div class="flex justify-between gap-4 py-2.5"><dt class="text-soft flex-none">${a}</dt><dd class="font-semibold text-right min-w-0 break-words">${b}</dd></div>`;
-  const grp = groupOf(c), last = fem ? 'dam' : 'bull';
-  const steps = ['calf', 'young', last].map(k => `<span style="text-align:center;font-size:.9375rem;padding:.45rem 0;border-radius:.6rem;${k === grp ? 'background:#1D4B36;color:#fff;font-weight:600' : 'background:#EEF1EB;color:#56665B'}">${GROUP[k]}</span>`).join('');
-  const ageBar = `<section style="margin:.75rem 1rem 0;background:#fff;border-radius:1rem;padding:.75rem 1rem"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.125rem .75rem"><b class="font-head font-medium text-2xl text-pine" style="white-space:nowrap">${c.birth ? 'อายุ ' + ageText(c.birth) : 'ยังไม่ใส่วันเกิด'}</b>${c.birth ? `<span class="text-soft num" style="white-space:nowrap">เกิด ${thDate(c.birth)}</span>` : `<button class="btn !px-2 text-pine" data-act="cow" data-id="${esc(id)}">ใส่วันเกิด</button>`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.375rem;margin-top:.625rem">${steps}</div></section>`;
-  const top = `<header style="position:sticky;top:0;z-index:20;background:#1D4B36;color:#fff;padding:.625rem 1rem .625rem .5rem;display:flex;align-items:center;gap:.5rem"><button data-act="back" aria-label="ย้อนกลับ" class="btn !px-2 flex-none" style="color:#fff">${ic('left','w-7 h-7')}</button><div class="min-w-0 flex-1"><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(c.name || 'ไม่มีชื่อ')}</h1><p style="font-size:.9375rem;opacity:.85">${SEX[c.sex]} · ${GROUP[grp]}</p></div>${band(c,'band-w')}</header>`;
-  return top + `<div class="px-4 pt-3">${photoHero(c)}</div>${ageBar}
-  <div class="px-4 mt-5 grid gap-6">
+  openSheet(esc(c.name || 'ข้อมูลวัว'), `<div class="grid gap-6 pb-4">
     <div class="grid ${fem ? 'grid-cols-2' : ''} gap-2">${fem ? `<button class="btn b-main" data-act="breed" data-cow="${esc(id)}">${ic('heart','w-5 h-5')}บันทึกผสม</button>` : ''}<button class="btn ${fem ? 'b-soft' : 'b-main'}" data-act="health" data-cow="${esc(id)}">${ic('syringe','w-5 h-5')}บันทึกสุขภาพ</button></div>
-    ${overCow(op)}${op ? `<section>${h2('รอบผสมปัจจุบัน')}${breedCard(op,false)}</section>` : fem && c.status !== 'open' ? `<p class="bg-[#E1EDF5] rounded-2xl p-4">สถานะ “${STATUS[c.status]}” แต่ยังไม่มีวันที่ผสม กดบันทึกผสมเพื่อให้คำนวณวันคลอด</p>` : ''}
     ${calvBox(c)}
     <section>${h2('ข้อมูลประจำตัว', `<button class="btn !px-2 text-pine" data-act="cow" data-id="${esc(id)}">${ic('edit','w-5 h-5')}แก้ไข</button>`)}<dl class="bg-white rounded-2xl px-4 py-1.5 divide-y divide-line">
       ${row('เพศ', SEX[c.sex])}${row('วันเกิด', thDate(c.birth))}${fem ? row('สถานะ', statusPill(c)) : ''}${c.breed ? row('สายพันธุ์', esc(c.breed)) : ''}${dam ? row('แม่', `<a class="inline-flex items-center gap-2 underline underline-offset-4" href="#/cow/${esc(dam.id)}">${band(dam,'band-sm')}${esc(dam.name)}</a>`) : ''}${c.sire ? row('พ่อ', esc(c.sire)) : ''}${kids.length ? row(`ลูก ${kids.length} ตัว`, `<span class="flex flex-wrap gap-2 justify-end">${kids.map(x => `<a href="#/cow/${esc(x.id)}">${band(x,'band-sm')}</a>`).join('')}</span>`) : ''}${c.note ? row('หมายเหตุ', esc(c.note)) : ''}</dl></section>
     <section>${h2('ประวัติสุขภาพ')}${he.length ? listBox(he.map(h => healthRow(h,false)).join('')) : `<p class="bg-white rounded-2xl p-4 text-soft">ยังไม่มีบันทึกสุขภาพ</p>`}</section>
     ${past.length ? `<section>${h2('ประวัติผสมพันธุ์')}<div class="grid gap-3">${past.map(b => breedCard(b,false)).join('')}</div></section>` : ''}
     <button class="btn b-redline" data-act="delcow" data-id="${esc(id)}">${ic('trash','w-5 h-5')}ลบวัวตัวนี้</button>
-  </div>`;
+  </div>`);
 }
 
 /* ================= ผสมพันธุ์ ================= */
@@ -1825,7 +1861,7 @@ const ACT = {
   close:() => closeSheet(), yes:() => { const f = onYes; onYes = null; closeSheet(f); },
   undo:() => { const f = undoFn; undoFn = null; f?.(); },
   back:() => { if (history.length > 1 && cameFrom) history.back(); else location.hash = parseRoute().page === 'cow' ? '#/cows' : '#/'; },
-  cow:d => cowForm(d.id), breed:d => breedForm(d.id, d.cow), health:d => healthForm(d.id, d.cow), fin:d => finForm(d.id), check:d => checkSheet(d.id), calve:d => calveForm(d.id), heat:d => heatForm(d.id),
+  cowall:d => cowAll(d.id), cow:d => cowForm(d.id), breed:d => breedForm(d.id, d.cow), health:d => healthForm(d.id, d.cow), fin:d => finForm(d.id), check:d => checkSheet(d.id), calve:d => calveForm(d.id), heat:d => heatForm(d.id),
   task:d => ['cut','water','fert'].includes(d.kind) ? (location.hash = '#/plot/' + encodeURIComponent(d.id)) : d.kind === 'calve' ? calveForm(d.id) : d.kind === 'health' ? healthForm('', '', d.id) : d.kind === 'heat' ? heatForm(d.id) : d.kind === 'estrus' ? breedForm('', d.id) : checkSheet(d.id),
   cowf:d => { cowF = d.id; render(); }, brf:d => { brF = d.id; render(); }, hef:d => { heF = d.id; render(); }, ym:d => { ym = d.id; render(); },
   seeall:() => { cowQ = $('#homeq').value; cowF = 'all'; location.hash = '#/cows'; },
