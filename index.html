@@ -39,6 +39,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0
 .band-sm{height:1.75rem;min-width:3.5rem;font-size:.9rem;padding:0 .6rem;border-radius:.45rem}
 .band-sm:after{right:.25rem;top:.25rem;width:.28rem;height:.28rem}
 .band-sm.bt1{font-size:.8rem}.band-sm.bt2{font-size:.7rem}
+.band-w{background:#fff;color:#1D4B36}
 
 .inp{width:100%;min-height:3rem;padding:.6rem .85rem;font-size:1rem;background:#fff;color:#16241B;border:1.5px solid #B9C6BB;border-radius:.75rem;appearance:none;-webkit-appearance:none}
 select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2356665B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .7rem center;padding-right:2.4rem}
@@ -857,7 +858,11 @@ function pageCow(id){
   const he = db.health.filter(h => h.cowId === id || (h.cowId === 'all' && (!c.birth || h.date >= c.birth))).sort((a,b) => b.date.localeCompare(a.date));
   const kids = db.cows.filter(x => x.dam && x.dam === id).sort(tagSort), dam = cowOf(c.dam), fem = c.sex === 'f';
   const row = (a, b) => `<div class="flex justify-between gap-4 py-2.5"><dt class="text-soft flex-none">${a}</dt><dd class="font-semibold text-right min-w-0 break-words">${b}</dd></div>`;
-  return back + `<div class="px-4 pt-2">${photoHero(c)}</div><header class="px-4 pt-4 flex items-center gap-4">${band(c,'band-lg')}<div class="min-w-0"><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(c.name || 'ไม่มีชื่อ')}</h1><p class="text-soft">${SEX[c.sex]} · ${GROUP[groupOf(c)]} · ${ageText(c.birth)}</p></div></header>
+  const grp = groupOf(c), last = fem ? 'dam' : 'bull';
+  const steps = ['calf', 'young', last].map(k => `<span style="text-align:center;font-size:.9375rem;padding:.45rem 0;border-radius:.6rem;${k === grp ? 'background:#1D4B36;color:#fff;font-weight:600' : 'background:#EEF1EB;color:#56665B'}">${GROUP[k]}</span>`).join('');
+  const ageBar = `<section style="margin:.75rem 1rem 0;background:#fff;border-radius:1rem;padding:.75rem 1rem"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.125rem .75rem"><b class="font-head font-medium text-2xl text-pine" style="white-space:nowrap">${c.birth ? 'อายุ ' + ageText(c.birth) : 'ยังไม่ใส่วันเกิด'}</b>${c.birth ? `<span class="text-soft num" style="white-space:nowrap">เกิด ${thDate(c.birth)}</span>` : `<button class="btn !px-2 text-pine" data-act="cow" data-id="${esc(id)}">ใส่วันเกิด</button>`}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.375rem;margin-top:.625rem">${steps}</div></section>`;
+  const top = `<header style="position:sticky;top:0;z-index:20;background:#1D4B36;color:#fff;padding:.625rem 1rem .625rem .5rem;display:flex;align-items:center;gap:.5rem"><button data-act="back" aria-label="ย้อนกลับ" class="btn !px-2 flex-none" style="color:#fff">${ic('left','w-7 h-7')}</button><div class="min-w-0 flex-1"><h1 class="font-head font-medium text-2xl leading-tight break-words">${esc(c.name || 'ไม่มีชื่อ')}</h1><p style="font-size:.9375rem;opacity:.85">${SEX[c.sex]} · ${GROUP[grp]}</p></div>${band(c,'band-w')}</header>`;
+  return top + `<div class="px-4 pt-3">${photoHero(c)}</div>${ageBar}
   <div class="px-4 mt-5 grid gap-6">
     <div class="grid ${fem ? 'grid-cols-2' : ''} gap-2">${fem ? `<button class="btn b-main" data-act="breed" data-cow="${esc(id)}">${ic('heart','w-5 h-5')}บันทึกผสม</button>` : ''}<button class="btn ${fem ? 'b-soft' : 'b-main'}" data-act="health" data-cow="${esc(id)}">${ic('syringe','w-5 h-5')}บันทึกสุขภาพ</button></div>
     ${overCow(op)}${op ? `<section>${h2('รอบผสมปัจจุบัน')}${breedCard(op,false)}</section>` : fem && c.status !== 'open' ? `<p class="bg-[#E1EDF5] rounded-2xl p-4">สถานะ “${STATUS[c.status]}” แต่ยังไม่มีวันที่ผสม กดบันทึกผสมเพื่อให้คำนวณวันคลอด</p>` : ''}
