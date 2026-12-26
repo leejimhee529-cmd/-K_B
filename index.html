@@ -1631,6 +1631,25 @@ async function pull(){
 }
 
 /* ---------- ส่งขึ้นระบบ ---------- */
+/* ส่งขึ้นระบบ แล้วตรวจว่าเซิร์ฟเวอร์รับจริง: ตัวกันเขียนทับฝั่งเซิร์ฟเวอร์ข้ามแถวที่ t เก่ากว่าโดยไม่แจ้ง
+   (นาฬิกาเครื่องนี้ช้ากว่าเครื่องที่เขียนก่อนหน้า) แถวที่ถูกข้ามจะถูกส่งซ้ำด้วย t ที่ใหม่กว่าฉบับในระบบ */
+async function upsertRows(chunk){
+  const post = rows => sb('/rest/v1/records?on_conflict=farm_id,kind,id&select=kind,id,t', {method:'POST', json:rows.map(x => x.row), headers:{Prefer:'resolution=merge-duplicates,return=representation'}}).then(r => r.json());
+  const saved = new Set((await post(chunk)).map(r => r.kind + ':' + r.id));
+  const lost = chunk.filter(x => !saved.has(x.k));
+  if (!lost.length) return;
+  const top = {};
+  for (const kind of new Set(lost.map(x => x.row.kind))) {
+    const ids = lost.filter(x => x.row.kind === kind).map(x => '"' + x.row.id.replace(/"/g, '') + '"').join(',');
+    const rs = await (await sb(`/rest/v1/records?select=kind,id,t&farm_id=eq.${SY.farm}&kind=eq.${kind}&id=in.(${encodeURIComponent(ids)})`)).json();
+    rs.forEach(r => { top[r.kind + ':' + r.id] = +r.t || 0; });
+  }
+  const now = Date.now();
+  lost.forEach(x => { x.p.t = x.row.t = Math.max(now, (top[x.k] || 0) + 1); });
+  const again = new Set((await post(lost)).map(r => r.kind + ':' + r.id));
+  if (lost.some(x => !again.has(x.k))) throw new Error('เซิร์ฟเวอร์ไม่รับข้อมูลบางรายการ');
+}
+
 async function push(){
   const cur = localRecs(), list = [];
   for (const [k, p] of Object.entries(SY.pend)) {
@@ -1642,7 +1661,7 @@ async function push(){
   for (const x of list) if (x.row.kind === 'photo') { if (x.row.deleted) await rmPhoto(x.row.id); else await upPhoto(x.row.id); }
   for (let i = 0; i < list.length; i += 200) {
     const chunk = list.slice(i, i + 200);
-    await sb('/rest/v1/records?on_conflict=farm_id,kind,id', {method:'POST', json:chunk.map(x => x.row), headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+    await upsertRows(chunk);
     chunk.forEach(x => { if (SY.pend[x.k] === x.p) delete SY.pend[x.k]; SY.sh[x.k] = {h:x.p.h || '', t:x.p.t, d:!!x.p.del}; });
     jset(SYNC_KEY, SY);
   }
