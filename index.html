@@ -1400,6 +1400,9 @@ function sampleDb(){
 const SB_URL = 'https://zwxftjwzpruyqkppaphj.supabase.co';
 const SB_KEY = 'sb_publishable_4Li0kgjqp20LIuwYuTXEeg_pdujpESe';     // คีย์สาธารณะ ปลอดภัยที่กฎสิทธิ์ (RLS) ในฐานข้อมูล
 const SYNC_KEY = 'farm-wua-sync-v1', AUTH_KEY = 'farm-wua-auth';
+/* เลขรุ่นของวิธีอ่านข้อมูลจากระบบ: ถ้าเครื่องเคยซิงก์ด้วยแอปรุ่นเก่าที่ยังไม่รู้จักบางฟิลด์ (เช่น พ่อ) ฟิลด์นั้นจะหายจากเครื่องและเข็มซิงก์ทำให้ไม่ถูกดึงซ้ำ
+   เมื่อเลขรุ่นเปลี่ยน แอปจะดึงทุกรายการจากระบบใหม่หนึ่งรอบ (รายการที่แก้ค้างส่งในเครื่องไม่ถูกทับ) */
+const SYNC_VER = 2;
 const KINDS = ['cows', 'breed', 'health', 'fin', 'plots', 'grass'];
 const jget = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -1583,17 +1586,17 @@ async function dlPhoto(id){
 
 /* ---------- ดึงจากระบบ ---------- */
 async function pull(){
-  const since = SY.cursor ? new Date(Date.parse(SY.cursor) - 5000).toISOString() : '', rows = [];
+  const force = SY.ver !== SYNC_VER, since = !force && SY.cursor ? new Date(Date.parse(SY.cursor) - 5000).toISOString() : '', rows = [];
   for (let off = 0; ; off += 1000) {
     const page = await (await sb(`/rest/v1/records?select=kind,id,data,t,deleted,updated_at&farm_id=eq.${SY.farm}${since ? '&updated_at=gte.' + encodeURIComponent(since) : ''}&order=updated_at.asc,kind.asc,id.asc&limit=1000&offset=${off}`)).json();
     rows.push(...page); if (page.length < 1000) break;
   }
-  if (!rows.length) return 0;
+  if (!rows.length) { if (force) { SY.ver = SYNC_VER; jset(SYNC_KEY, SY); } return 0; }
   const work = JSON.parse(JSON.stringify(db)), take = [];
   for (const r of rows) {
     if (r.kind !== 'meta' && r.kind !== 'photo' && !KINDS.includes(r.kind)) continue;
     const key = r.kind + ':' + r.id, s = SY.sh[key], p = SY.pend[key];
-    if (s && r.t <= s.t) continue;          // รู้อยู่แล้ว รวมถึงที่เครื่องนี้เพิ่งส่งเอง
+    if (s && r.t <= s.t && !force) continue;          // รู้อยู่แล้ว รวมถึงที่เครื่องนี้เพิ่งส่งเอง
     if (p && p.t >= r.t) continue;          // แก้ในเครื่องนี้ใหม่กว่า จะส่งทับให้
     take.push(r);
     if (r.kind === 'photo') continue;
@@ -1625,7 +1628,7 @@ async function pull(){
       delete SY.pend[key];
     }
   }
-  SY.cursor = rows[rows.length - 1].updated_at; jset(SYNC_KEY, SY);
+  SY.cursor = rows[rows.length - 1].updated_at; SY.ver = SYNC_VER; jset(SYNC_KEY, SY);
   if (take.length) { save(); if (db !== cur0) render(); }
   return take.length;
 }
