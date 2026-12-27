@@ -898,7 +898,7 @@ function cowAll(id){
   const c = cowOf(id); if (!c) return;
   const br = db.breed.filter(b => b.cowId === id).sort((a,b) => b.date.localeCompare(a.date)), past = br.filter(b => !isOpen(b));
   const he = db.health.filter(h => h.cowId === id || (h.cowId === 'all' && (!c.birth || h.date >= c.birth))).sort((a,b) => b.date.localeCompare(a.date));
-  const kids = db.cows.filter(x => x.dam && x.dam === id).sort(tagSort), dam = cowOf(c.dam), fem = c.sex === 'f';
+  const kids = db.cows.filter(x => x.dam && x.dam === id).sort((a, b) => (a.birth || '9999').localeCompare(b.birth || '9999') || tagSort(a, b)), dam = cowOf(c.dam), fem = c.sex === 'f';
   const row = (a, b) => `<div class="flex justify-between gap-4 py-2.5"><dt class="text-soft flex-none">${a}</dt><dd class="font-semibold text-right min-w-0 break-words">${b}</dd></div>`;
   openSheet(esc(c.name || 'ข้อมูลวัว'), `<div class="grid gap-6 pb-4">
     <div class="grid ${fem ? 'grid-cols-2' : ''} gap-2">${fem ? `<button class="btn b-main" data-act="breed" data-cow="${esc(id)}">${ic('heart','w-5 h-5')}บันทึกผสม</button>` : ''}<button class="btn ${fem ? 'b-soft' : 'b-main'}" data-act="health" data-cow="${esc(id)}">${ic('syringe','w-5 h-5')}บันทึกสุขภาพ</button></div>
