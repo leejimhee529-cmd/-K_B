@@ -628,7 +628,7 @@ function calvBox(c){
   const ci = c.sex === 'f' && groupOf(c) === 'dam' ? calvInfo(c) : null;
   if (!ci) return '';
   return `<section>${h2('การคลอด')}<div class="bg-white rounded-2xl p-4">${ci.date
-    ? `<div class="grid grid-cols-2 gap-3"><div><span class="block text-sm text-soft">คลอดล่าสุด</span><b class="block font-head font-medium text-lg num">${thDate(ci.date)}</b><span class="text-sm text-soft">${agoText(ci.date)}</span></div><div><span class="block text-sm text-soft">คลอดที่บันทึกในแอป</span><b class="block font-head font-medium text-lg num">${ci.n} ครั้ง</b>${ci.kid ? `<a href="#/cow/${esc(ci.kid.id)}" class="inline-flex items-center gap-2 mt-1 text-sm underline underline-offset-4">ลูกล่าสุด ${band(ci.kid,'band-sm')}</a>` : ''}</div></div>`
+    ? `<div class="grid grid-cols-2 gap-3"><div><span class="block text-sm text-soft">คลอดล่าสุด</span><b class="block font-head font-medium text-lg num">${thDate(ci.date)}</b><span class="text-sm text-soft">${agoText(ci.date)}</span></div><div><span class="block text-sm text-soft">คลอดที่บันทึกในแอป</span><b class="block font-head font-medium text-lg num">${ci.n} ครั้ง</b>${ci.kid ? `<a href="#/cow/${esc(ci.kid.id)}" class="inline-flex items-center gap-2 mt-1 text-sm underline underline-offset-4">ลูกล่าสุด <b>${esc(ci.kid.name || ci.kid.tag)}</b></a>` : ''}</div></div>`
     : `<p class="text-soft">ยังไม่มีบันทึกคลอด ถ้าเคยคลอดมาก่อน ใส่วันที่ได้ที่ปุ่มแก้ไข</p>`}</div></section>`;
 }
 
